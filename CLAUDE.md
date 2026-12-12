@@ -30,5 +30,5 @@ TBD (the goal of `v9.5.0` is not decided yet).
 
 ## Safety when testing
 - Never edit or delete anything in `video-resources/` or `results/`. Never commit lab data.
-- Nothing in `docs/` may contain absolute paths, video names or readings. The repo is public.
+- Nothing in `docs/` may contain absolute paths or measured readings. Video file names are fine. The repo is public.
 - Past version folders are reference only. Do not read or copy V7/V8 code.
