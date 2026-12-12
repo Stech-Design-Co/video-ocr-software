@@ -29,13 +29,8 @@ __pycache__/
 *.pyc
 
 # old versions and design exports: local only (history is in tags)
-/legacy-v1-to-v6/
-/v7/
-/v8/
 /v9/
-/v10-skipped/
 /v11/v9-imported-modules/
-/RepoRoot-README.md
 
 # session handoff transcripts
 handoff-transcript.json

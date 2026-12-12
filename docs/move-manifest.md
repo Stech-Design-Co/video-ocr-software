@@ -30,16 +30,35 @@ Old path -> new path, from `git diff -M --name-status`:
 - `v11/.claude/SPEC.md` -> `docs/spec.md`
 - `.claude/project/state.md` -> `docs/state.md`
 
-## Phase 2 (local only, not done yet)
+## Phase 2 (local only, done 2026-12-12)
 
 | Old path | New path |
 |---|---|
-| `v7/`, `v8/`, `legacy-v1-to-v6/` | `archive/` |
+| `v7/` | `archive/v7/` |
+| `v8/` | `archive/v8/` |
+| `legacy-v1-to-v6/` | `archive/legacy-v1-to-v6/` |
 | `v10-skipped/` | `archive/v10-drafts/` |
-| `RepoRoot-README.md` | `archive/` |
-| `v9/claude-code-session-1-handoff/` | `.claude/sessions/` |
-| `v9/changelog-and-notes/`, `v9/.claude/CLAUDE.md` | `archive/v9-notes/` |
+| `RepoRoot-README.md` | `archive/RepoRoot-README.md` |
+| `v9/claude-code-session-1-handoff/` | `.claude/sessions/claude-code-session-1-handoff/` |
+| `v9/changelog-and-notes/` | `archive/v9-notes/changelog-and-notes/` |
+| `v9/.claude/CLAUDE.md` | `archive/v9-notes/CLAUDE.md` |
 | `v9/outputs/` | `lab-data/outputs/` |
+
+Still in `v9/` (waiting for approval to delete): `V9Modules.zip`, `__pycache__/`, `modules/` (cache only). Still in `v11/`: `v9-imported-modules/` (a duplicate of `modules/`).
+
+To undo Phase 2, run from the repo root:
+
+```
+mv archive/v7 v7
+mv archive/v8 v8
+mv archive/legacy-v1-to-v6 legacy-v1-to-v6
+mv archive/v10-drafts v10-skipped
+mv archive/RepoRoot-README.md RepoRoot-README.md
+mv .claude/sessions/claude-code-session-1-handoff v9/claude-code-session-1-handoff
+mv archive/v9-notes/changelog-and-notes v9/changelog-and-notes
+mv archive/v9-notes/CLAUDE.md v9/.claude/CLAUDE.md
+mv lab-data/outputs v9/outputs
+```
 
 ## Phase 3 (optional, not done)
 

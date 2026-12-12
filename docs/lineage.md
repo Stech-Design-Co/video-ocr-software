@@ -6,7 +6,7 @@ side by side under `VideoOCR-AI/`.
 
 ## The classic-OCR era — V1 to V6
 
-`VideoOCR-AI/legacy-v1-to-v6/`, organized by execution target rather than by feature:
+`VideoOCR-AI/archive/legacy-v1-to-v6/`, organized by execution target rather than by feature:
 
 - `Non-Accelerated/` — V1, V2
 - `CPU-only/` — V1, V2 (V2 adds multiprocessing)
@@ -19,12 +19,12 @@ heavy preprocessing. V6 Hybrid was the workhorse — most of the ground-truth sp
 
 ## V7 — fine-tuning attempt
 
-`VideoOCR-AI/v7/`: `prepare_training_data.py`, `train_v7_trocr.py`, a V7 Hybrid extractor, and
+`VideoOCR-AI/archive/v7/`: `prepare_training_data.py`, `train_v7_trocr.py`, a V7 Hybrid extractor, and
 a `V7DataTrainFinetune.7z` training bundle. The angle was fine-tuning **TrOCR** on lab frames.
 
 ## V8 — training-data prep
 
-`VideoOCR-AI/v8/`: just `CLAUDE.md`, `HOW_TO_USE_PREP.md`, and `prepare_training_data.py`.
+`VideoOCR-AI/archive/v8/`: just `CLAUDE.md`, `HOW_TO_USE_PREP.md`, and `prepare_training_data.py`.
 Never became a pipeline.
 
 > **Standing rule since V9: do not read or copy V7/V8 code.** They are listed here for history only.
@@ -50,7 +50,7 @@ Details of the contract are in [architecture.md](architecture.md).
 
 ## V10 — specced, scaffolded, skipped
 
-`VideoOCR-AI/v10-skipped/`. The plan was a **front-end migration**: keep the V9 Python core,
+`VideoOCR-AI/archive/v10-drafts/`. The plan was a **front-end migration**: keep the V9 Python core,
 replace the single Gradio GUI with swappable vanilla-static web front-ends served by a local FastAPI
 bridge, add a multi-job queue, write a user manual last.
 
@@ -63,11 +63,11 @@ How far it got:
 - Two Claude-Design-generated UI skeletons under `ui-ux-dummy-styles/` (`liquid-glass-dummy-ui`,
   populated; `window-11-dummy-ui`, empty) and an empty `ui-ux-design-styles/` with a `test-harness`.
 
-**None of the five increments were built**, and the folder was renamed `V10_Skipped` (now `v10-skipped`).
+**None of the five increments were built**, and the folder was renamed `V10_Skipped` (now `archive/v10-drafts`).
 
 **Why (from the user, 2026-09-09):** V10 had become heavily UI-centric, and that was not what he
 wanted to spend effort on at the time. It was set aside rather than deleted, in case the front-end
-work is worth returning to later. So `v10-skipped/` is **parked, not rejected** — the architecture
+work is worth returning to later. So `archive/v10-drafts/` is **parked, not rejected** — the architecture
 was never tried and found wanting, it just was not the priority. Nothing in it is disqualified from
 being picked up again.
 

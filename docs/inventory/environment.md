@@ -47,8 +47,7 @@ Project root: the repo root (`VideoOCR-AI\`). No absolute paths are
 recorded here because this file is published.
 
 Sibling directories under the repo root (all read-only reference for V11):
-`legacy-v1-to-v6\`, `v7\`, `v8\`, `v9\`, `v10-skipped\`, `video-resources\`, `results\`,
-`RepoRoot-README.md`.
+`archive\`, `v9\`, `lab-data\`, `video-resources\`, `results\`.
 
 ## Git
 

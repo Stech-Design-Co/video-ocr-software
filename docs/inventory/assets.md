@@ -38,14 +38,14 @@ era against the VLM era.
 
 ## Prior V9 runs
 
-`v9\outputs\` — four completed runs, each with `all_frames/`, `flagged_frames/`, the Excel, and
+`lab-data\outputs\` — four completed runs, each with `all_frames/`, `flagged_frames/`, the Excel, and
 `settings.txt`: `40a-5-20-20-VideoEdit`, `G3-G2-C21-C28-VideoEdit`, `V9Test_G6-G7-VideoEdit`,
 `V9Val_G3-G2-C21-C28-VideoEdit`. Read these before running anything expensive — a question about
 past behaviour is often already answered on disk.
 
 ## Performance baseline
 
-From `v9\outputs\G3-G2-C21-C28-VideoEdit\settings.txt`, a real run on 2026-06-10 — laplacian
+From `lab-data\outputs\G3-G2-C21-C28-VideoEdit\settings.txt`, a real run on 2026-06-10 — laplacian
 sampling, greyscale filter, format + temporal checks, judge on:
 
 ```
@@ -68,7 +68,7 @@ does not.
 
 ## The V10 design system
 
-`v10-skipped\ui-ux-dummy-styles\liquid-glass-dummy-ui\` — a Claude-Design-generated React skeleton:
+`archive\v10-drafts\ui-ux-dummy-styles\liquid-glass-dummy-ui\` — a Claude-Design-generated React skeleton:
 `styles.css` plus `tokens/{colors,fonts,glass,spacing,typography}.css`, a component set, an
 SF-styled stroke icon set, and Cascadia Mono. Its written copy is generic caption-OCR filler and
 should be ignored; the visual language is the reusable part. **Visual reference only** — it is never

@@ -3,8 +3,8 @@
 Handoff bundles, so a fresh session can pick up mid-build without re-deriving everything.
 
 One folder per handoff, named `NN-short-topic/`, holding the summary and, if generated, the
-transcript. Earlier versions kept these at the project root (`v9/claude-code-session-1-handoff/`,
-`v10-skipped/claude-code-v10-kickoff-handoff/`) — those are still there and still readable, and they
+transcript. Earlier versions kept these at the project root (`claude-code-session-1-handoff/` (in this folder),
+`archive/v10-drafts/claude-code-v10-kickoff-handoff/`) — those are still there and still readable, and they
 carry a lot of V9 build detail.
 
 ## What a handoff is for, and what it is not

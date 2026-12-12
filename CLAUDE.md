@@ -17,8 +17,8 @@ An offline Python tool that reads digital numeric displays from video with a loc
 - `modules/`: the code (currently V9, tag `v9.0.0`).
 - `design/`: UI wireframes and mockups.
 - `.claude/sessions/`: session handoffs (git-ignored, they can hold local paths).
-- `v7/`, `v8/`, `v9/`, `v10-skipped/`, `legacy-v1-to-v6/`: local-only history, git-ignored. Old versions get no tags for now.
-- `video-resources/`, `results/`: source footage and ground truth. Not in git.
+- `archive/`: local-only history (v7, v8, legacy scripts, V10 drafts, V9 notes), git-ignored. Old versions get no tags for now.
+- `lab-data/outputs/`: past V9 run outputs. `video-resources/`, `results/`: source footage and ground truth. All git-ignored.
 
 When something is decided, update the matching doc in the same change. Don't leave decisions only in chat or commit messages.
 
