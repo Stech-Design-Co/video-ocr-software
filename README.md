@@ -15,13 +15,11 @@ The aforementioned task was to go through videos second-by-second and record the
 
 ## Versions
 
-Each folder below is a **complete, independent build** of this tool — later versions are clean rebuilds, not incremental patches, so they don't share code with earlier ones. Pick the version you want to run and follow *its own* README for setup and usage.
+Versions are git tags named `v[major].[minor].[patch]`, with an optional `-alpha` or `-beta` suffix for unfinished work. Check one out with `git checkout v9.0.0`, or download it from the Releases page. `main` is the work in progress. Setup and usage for a version are in [`docs/usage.md`](./docs/usage.md) at that tag.
 
 | Version | Status | Notes |
 |---|---|---|
-| [`V9/`](./V9/README.md) | Current | Qwen3-VL-4B reader + MiniCPM-V judge, served via LM Studio; Gradio front-end. |
-
-New versions get added the same way — as a new top-level folder with its own README — rather than as a new repository.
+| `v9.0.0` | Current | Qwen3-VL-4B reader + MiniCPM-V judge, served via LM Studio; Gradio front-end. |
 
 ## Shared design principles
 

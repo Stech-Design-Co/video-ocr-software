@@ -1,0 +1,46 @@
+# lab data: never commit (footage, readings, frames)
+/video-resources/
+/results/
+/img-7471-v6-hybrid-debug/
+outputs/
+Outputs/
+*.mp4
+*.mov
+*.MOV
+*.avi
+*.mkv
+*.m4v
+*.xlsx
+*.xls
+*.csv
+all_frames/
+flagged_frames/
+all_readings/
+*_debug/
+*_debug*/
+settings.txt
+
+# archives
+*.7z
+*.zip
+
+# python
+__pycache__/
+*.pyc
+
+# old versions and design exports: local only (history is in tags)
+/legacy-v1-to-v6/
+/v7/
+/v8/
+/v9/
+/v10-skipped/
+/v11/v9-imported-modules/
+/RepoRoot-README.md
+
+# session handoff transcripts
+handoff-transcript.json
+
+# local Claude state
+.claude/worktrees/
+.claude/settings.local.json
+.claude/AGSTAT.md

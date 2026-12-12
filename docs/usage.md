@@ -4,7 +4,7 @@ Reads a digital numeric display from video footage using a local vision-language
 
 It was built to read a thermometer display during tensile tests, but nothing about the pipeline is hard-wired to temperature: the expected reading format, valid value range, and the model's reading prompt are all configurable, so the same tool can read any digital numeric display (a scale, a multimeter, a counter, etc.).
 
-> This folder is one version inside a repo that collects several independent builds of this tool. See the [repo root](../README.md) for the full list of versions. V9 is a clean, standalone rebuild — it does not share code with earlier versions.
+> This guide describes the version you have checked out (`v9.0.0` at this tag). See the [repo README](../README.md) for how versions are tagged. V9 is a clean, standalone rebuild — it does not share code with earlier versions.
 
 ## AI Use Acknowledgement
 
@@ -49,7 +49,7 @@ The aforementioned task was to go through videos second-by-second and record the
    (or manually: `pip install opencv-python numpy pillow openpyxl gradio requests`)
 3. Launch the app:
    ```bash
-   python Modules/V9FrontendMod.py
+   python modules/V9FrontendMod.py
    ```
    This opens a browser tab at `http://127.0.0.1:7860` with the UI (if something is already running on that port, it reuses it instead of erroring).
 
@@ -64,7 +64,7 @@ The aforementioned task was to go through videos second-by-second and record the
 
 ## Configuration reference
 
-All settings are explicit — nothing is inferred from the video or filename. Front-end fields map directly to these defaults (`Modules/V9ConfigMod.py`):
+All settings are explicit — nothing is inferred from the video or filename. Front-end fields map directly to these defaults (`modules/V9ConfigMod.py`):
 
 | Setting | Default | Notes |
 |---|---|---|
@@ -126,14 +126,13 @@ These are non-negotiable in this codebase, not just defaults you can turn off:
 ## Project structure
 
 ```
-V9/
-  Modules/
-    V9BackendMod.py       # LM Studio adapter — reads one image, returns a normalized result
-    V9InterfacingMod.py   # orchestrator: video intake, sampling, filtering, output
-    V9ValidationMod.py    # deterministic checks + AI judge
-    V9FrontendMod.py      # Gradio UI
-    V9ConfigMod.py        # explicit settings / defaults
-  Outputs/                # created per run, one subfolder per video
-  requirements.txt
-  README.md               # this file
+modules/
+  V9BackendMod.py         # LM Studio adapter — reads one image, returns a normalized result
+  V9InterfacingMod.py     # orchestrator: video intake, sampling, filtering, output
+  V9ValidationMod.py      # deterministic checks + AI judge
+  V9FrontendMod.py        # Gradio UI
+  V9ConfigMod.py          # explicit settings / defaults
+Outputs/                  # created per run, one subfolder per video (git-ignored)
+requirements.txt
+docs/usage.md             # this file
 ```
