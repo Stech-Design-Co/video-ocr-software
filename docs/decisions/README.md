@@ -35,13 +35,13 @@ What this costs, what it forecloses, what has to be true for it to keep making s
 
 ## Inherited decisions
 
-These were made before V11 and still hold. They live in `../context/` rather than here, but they
+These were made before V11 and still hold. They live in `docs/` rather than here, but they
 are decisions and can be superseded by a file in this folder:
 
-- **Greyscale over binarized filtering** — a cleaner image read *worse*. See `../context/lessons.md`.
+- **Greyscale over binarized filtering** — a cleaner image read *worse*. See `../lessons.md`.
 - **A different model as judge, not the same model re-prompted** — a same-model judge shares the
-  reader's blind spots and verifies nothing. See `../CLAUDE.md` HARD RULE 3.
+  reader's blind spots and verifies nothing. See `../rules.md` HARD RULE 3.
 - **Judge agreement as the only confidence source** — see HARD RULE 3.
 - **`requests` over the `openai` SDK for the LM Studio adapter** — already installed, one POST
-  needed. See `../context/core-reference.md`.
+  needed. See `../architecture.md`.
 - **Range check off by default** — placeholder bounds would only manufacture false flags.

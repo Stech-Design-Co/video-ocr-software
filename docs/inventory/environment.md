@@ -43,7 +43,7 @@ The whole pipeline depends on it. It must be running with the local server on.
 
 ## Paths
 
-Project root for this version: `v11\` inside the repo root (`VideoOCR-AI\`). No absolute paths are
+Project root: the repo root (`VideoOCR-AI\`). No absolute paths are
 recorded here because this file is published.
 
 Sibling directories under the repo root (all read-only reference for V11):
@@ -52,7 +52,7 @@ Sibling directories under the repo root (all read-only reference for V11):
 
 ## Git
 
-The repo is rooted at `VideoOCR-AI/`. `CHANGELOG.md` and `sessions/` still record history.
+The repo is rooted at `VideoOCR-AI/`. `docs/changelog.md` and `.claude/sessions/` still record history.
 
 ## Known editor quirk
 

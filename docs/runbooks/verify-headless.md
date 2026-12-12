@@ -39,7 +39,7 @@ the pattern the V9 build used to check every module before the expensive run.
 ## What to check afterward
 
 - The Excel exists and its header row matches the twelve columns in
-  [../context/core-reference.md](../context/core-reference.md).
+  [../architecture.md](../architecture.md).
 - `all_frames/` holds exactly the frames the fake engine was handed, already filtered.
 - Flagged rows carry a `flag_reason`, and flagged frames were **copied** into `flagged_frames/` with
   the originals still in `all_frames/`.
@@ -50,7 +50,7 @@ the pattern the V9 build used to check every module before the expensive run.
 ## When you do need a real model
 
 Read a handful of frames, not a video. Point `LMStudioEngine` at frames already sitting in a past
-run's `all_frames/` (see [../context/assets.md](../context/assets.md)) and compare against that
+run's `all_frames/` (see [../inventory/assets.md](../inventory/assets.md)) and compare against that
 run's Excel. That exercises the real API path in seconds instead of hours.
 
 ## Only then

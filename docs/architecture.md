@@ -2,8 +2,7 @@
 
 What the carried-forward pipeline actually does. If V11 keeps this core, **this is the behaviour
 that must not regress**; if V11 replaces part of it, this is the baseline any replacement is
-measured against. Source of truth is the code in `../v9-imported-modules/` (byte-identical to
-`v9/modules/`); this file is the map, not a substitute for reading it.
+measured against. Source of truth is the code in `../modules/`; this file is the map, not a substitute for reading it.
 
 Five modules, ~1470 lines total, acyclic imports:
 

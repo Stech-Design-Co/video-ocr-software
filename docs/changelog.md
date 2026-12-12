@@ -1,6 +1,6 @@
 # V11 Changelog
 
-What actually changed, newest first. Forward-looking scope lives in [SPEC.md](SPEC.md); this file is
+What actually changed, newest first. Forward-looking scope lives in [spec.md](spec.md); this file is
 the record of things that are done. One entry per meaningful change, dated.
 
 ---
@@ -8,7 +8,7 @@ the record of things that are done. One entry per meaningful change, dated.
 ## 2026-12-08 — Repo scaffolded, folders renamed to kebab case
 
 - Folders renamed (`V9/` is now `v9/`, `VideoResources/` is `video-resources/`, and so on). Older entries keep the old names.
-- Added the repo-root scaffold and `git init`. New plans go in `.claude/project/plans/`.
+- Added the repo-root scaffold and `git init`. New plans go in `docs/plans/`.
 
 ## 2026-09-09 — Workspace initialized
 

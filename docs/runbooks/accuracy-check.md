@@ -40,7 +40,7 @@ Split every row two ways — right or wrong, flagged or not — and report all f
 Break down the caught column by `flag_reason` too: which checks are earning their runtime, and
 whether the judge is catching anything the deterministic checks miss. If the judge agrees on
 essentially everything, it is confirming rather than checking — see the judge note in
-[../context/lessons.md](../context/lessons.md).
+[../lessons.md](../lessons.md).
 
 ## Look at the frames
 
@@ -50,5 +50,5 @@ Pattern across several missed frames usually points at a sampling or filter sett
 
 ## Record it
 
-Write the result into `../CHANGELOG.md` with the run settings and the video name. An accuracy number
+Write the result into `../changelog.md` with the run settings and the video name. An accuracy number
 without its settings is not a data point.

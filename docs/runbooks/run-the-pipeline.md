@@ -16,7 +16,7 @@ For the V9 core as imported. Update this when V11 changes how it launches.
 ## Launch
 
 ```bash
-"/c/Program Files/Python313/python.exe" v9-imported-modules/V9FrontendMod.py
+"/c/Program Files/Python313/python.exe" modules/V9FrontendMod.py
 ```
 
 Opens `http://127.0.0.1:7860`. The launching terminal must stay open for the life of the run. VS
@@ -43,7 +43,7 @@ judge on. Read times far above that mean the iGPU — stop and check.
 ## Where the results land
 
 `Outputs/<video_name>/` relative to the **project root**, not the launch directory. With the modules
-sitting in `v9-imported-modules/`, the root resolves to `v11/`, so results appear in `v11/Outputs/`.
+sitting in `modules/`, the root resolves to the repo root, so results appear in `Outputs/`.
 
 ```
 Outputs/<video_name>/

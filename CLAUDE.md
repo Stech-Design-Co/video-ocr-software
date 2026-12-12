@@ -4,28 +4,31 @@ An offline Python tool that reads digital numeric displays from video with a loc
 
 ## Where things are
 
-`.claude/project/` is the project's working record (Claude's memory of decisions, plans and measurements, committed so every session sees it). `docs/` is reader-facing documentation (`docs/usage.md`).
+`docs/` holds the usage guide and the project's working record (decisions, plans, measurements). It is committed so every session sees it. `.claude/` is for AI-facing files only.
 
-- `.claude/project/state.md`: what is decided and what is open. Read it first.
-- `.claude/project/queue.md`: what's next, in order.
-- `.claude/project/architecture.md`: how it's built. `rules.md`: project rules. `cut-list.md`: what was dropped. `risks.md`: known risks.
-- `.claude/project/inventory/`: environment facts.
-- `.claude/project/plans/`: build plans. **All plan files go here, never `~/.claude/plans/`.**
-- `project-data/`: research behind the decisions.
-- `design/`: UI wireframes and mockups.
+- `docs/state.md`: what is decided and what is open. Read it first.
+- `docs/queue.md`: what's next, in order.
+- `docs/spec.md`: living spec for the next version, `v9.5.0`. Older text in `docs/` still calls this work "V11".
+- `docs/rules.md`: hard rules and working agreements. `docs/architecture.md`: the V9 core contract.
+- `docs/cut-list.md`, `docs/risks.md`, `docs/lessons.md`, `docs/changelog.md`, `docs/lineage.md`.
+- `docs/inventory/`: environment and test-asset facts. `docs/decisions/`, `docs/runbooks/`, `docs/data/`.
+- `docs/plans/`: build plans. **All plan files go here, never `~/.claude/plans/`.**
+- `docs/usage.md`: how to run the tool.
 - `modules/`: the code (currently V9, tag `v9.0.0`).
-- `v11/.claude/`: planning docs for the next version, now planned as `v9.5.0` (the folder keeps its old name for now). Its `CLAUDE.md`, `SPEC.md` and `CHANGELOG.md` are authoritative for that work.
-- `v9/`, `v10-skipped/`, `v8/`, `v7/`, `legacy-v1-to-v6/`: local-only history, git-ignored. Old versions get no tags for now.
-- `video-resources/`, `results/`: source footage and ground truth. Not in git. Never commit lab data.
-
-## Versioning
-Versions are git tags: `v[major].[minor].[patch]`, optional `-alpha` or `-beta` suffix for unfinished work. Status (current, deprecated, unconfirmed) goes in release notes, not in tag names. Commit email is the GitHub noreply address; check it before the first commit in a new clone.
+- `design/`: UI wireframes and mockups.
+- `.claude/sessions/`: session handoffs (git-ignored, they can hold local paths).
+- `v7/`, `v8/`, `v9/`, `v10-skipped/`, `legacy-v1-to-v6/`: local-only history, git-ignored. Old versions get no tags for now.
+- `video-resources/`, `results/`: source footage and ground truth. Not in git.
 
 When something is decided, update the matching doc in the same change. Don't leave decisions only in chat or commit messages.
 
+## Versioning
+Versions are git tags: `v[major].[minor].[patch]`, optional `-alpha` or `-beta` suffix for unfinished work. Status (current, deprecated, unconfirmed) goes in release notes, not tag names. Planned: `v9.5.0`, then `v10.0.0` (front-end migration). Commit email is the GitHub noreply address; check it before the first commit in a new clone.
+
 ## Build and verify
-TBD (V11's goal is not decided yet).
+TBD (the goal of `v9.5.0` is not decided yet).
 
 ## Safety when testing
-- Never edit or delete anything in `video-resources/` or `results/`.
+- Never edit or delete anything in `video-resources/` or `results/`. Never commit lab data.
+- Nothing in `docs/` may contain absolute paths, video names or readings. The repo is public.
 - Past version folders are reference only. Do not read or copy V7/V8 code.

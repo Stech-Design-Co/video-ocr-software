@@ -34,7 +34,7 @@ Never became a pipeline.
 `VideoOCR-AI/v9/`. Built from scratch, from a spec, in a single Claude Code session series.
 Five modules, a Gradio front-end, a vision-language model served by LM Studio. **This is the last
 version that runs end to end**, and its modules are the ones copied into
-`V11/v9-imported-modules/`.
+`modules/`.
 
 What V9 established, and V11 inherits:
 
@@ -46,7 +46,7 @@ What V9 established, and V11 inherits:
 - The output contract: `Outputs/<video_name>/{all_frames, flagged_frames, <video>.xlsx,
   settings.txt}`.
 
-Details of the contract are in [core-reference.md](core-reference.md).
+Details of the contract are in [architecture.md](architecture.md).
 
 ## V10 — specced, scaffolded, skipped
 
@@ -85,6 +85,6 @@ Things V10 left behind that V11 can still use:
 
 ## V11 — this version
 
-`VideoOCR-AI/v11/`. Starts with the V9 modules copied verbatim into `v9-imported-modules/` and
-this `.claude/` working directory. The angle is TBD; it gets recorded in `SPEC.md` and in
+`VideoOCR-AI/v11/`. Starts with the V9 modules copied verbatim into `modules/` and
+this `docs/` folder. The angle is TBD; it gets recorded in `spec.md` and in
 `decisions/` once decided.

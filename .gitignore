@@ -44,3 +44,9 @@ handoff-transcript.json
 .claude/worktrees/
 .claude/settings.local.json
 .claude/AGSTAT.md
+
+# local folders (old versions and lab data)
+/archive/
+/lab-data/
+.claude/sessions/*
+!.claude/sessions/README.md

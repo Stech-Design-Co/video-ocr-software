@@ -1,6 +1,6 @@
-# CLAUDE.md — Video OCR V11
+# Rules — Video OCR V11
 
-Stable framing for V11. This file rarely changes. **What to build lives in [SPEC.md](SPEC.md)** —
+Stable framing for V11. This file rarely changes. **What to build lives in [spec.md](spec.md)** —
 read that second, every session.
 
 ## What this project is
@@ -12,32 +12,29 @@ temperature — reading format, valid range, and the reading prompt are per-run 
 offline. **Accuracy and trustworthy output beat speed**; this is an offline batch tool.
 
 V11 is the current version. V9 is the last version that fully works end to end; its five modules are
-copied into `../v9-imported-modules/` as the starting point and behavioural reference.
-See [context/lineage.md](context/lineage.md) for the whole version history.
+copied into `../modules/` as the starting point and behavioural reference.
+See [lineage.md](lineage.md) for the whole version history.
 
 ## Where things live
 
 ```
-v11/
-  .claude/                     # this working directory — durable project context
-    CLAUDE.md                  # you are here: stable framing + hard rules
-    SPEC.md                    # LIVING SPEC — what V11 is building, in build order
-    CHANGELOG.md               # dated record of what actually changed
-    context/                   # durable facts a future session needs
-      lineage.md               # V1..V10 history, why V10 was skipped, what carries forward
-      core-reference.md        # the V9 core contract — API, schema, behaviour that must not regress
-      environment.md           # machine, Python, deps, LM Studio, models, ports, paths
-      assets.md                # test videos, ground truth, performance baselines
-      lessons.md               # hard-won gotchas — read before re-solving a solved problem
-    decisions/                 # one file per decision, with the reasoning (ADR style)
-    plans/                     # approved implementation plans, one per increment
-    runbooks/                  # repeatable procedures
-    sessions/                  # session handoff bundles
-  v9-imported-modules/         # V9 core, verbatim — reference/starting point, not yet V11 code
+docs/
+  rules.md                     # you are here: stable framing + hard rules
+  spec.md                      # LIVING SPEC — what V11 is building, in build order
+  changelog.md                 # dated record of what actually changed
+  lineage.md                   # V1..V10 history, why V10 was skipped, what carries forward
+  architecture.md              # the V9 core contract — API, schema, behaviour that must not regress
+  lessons.md                   # hard-won gotchas — read before re-solving a solved problem
+  inventory/                   # environment.md (machine, deps, models, ports), assets.md (videos, baselines)
+  decisions/                   # one file per decision, with the reasoning (ADR style)
+  plans/                       # approved implementation plans, one per increment
+  runbooks/                    # repeatable procedures
+modules/                       # V9 core — reference/starting point
+.claude/sessions/              # session handoff bundles (git-ignored)
 ```
 
-**Session start order:** this file → `SPEC.md` → whatever `SPEC.md` points at. Reach for
-`context/` when you need a fact, `runbooks/` when you need to do a thing, `lessons.md` before you
+**Session start order:** this file → `spec.md` → whatever `spec.md` points at. Reach for
+`inventory/` when you need a fact, `runbooks/` when you need to do a thing, `lessons.md` before you
 debug something that smells familiar.
 
 ## HARD RULES (non-negotiable)
@@ -63,10 +60,10 @@ any of these is a bug, not a judgement call.
    are thin over the core and hold no pipeline logic. Modules talk only through defined interfaces.
 8. **Deterministic reads.** Greedy decoding (`top_k = 1`, `temperature ≈ 0`) so a given frame reads
    the same way every time.
-9. **Stay in scope.** Build what `SPEC.md` lists. Do not build deferred features.
+9. **Stay in scope.** Build what `spec.md` lists. Do not build deferred features.
 10. **One core, identical behaviour everywhere.** Every front-end calls the same core, so a frame
     reads and validates identically no matter which UI ran it. A UI must never change results.
-11. **Reference material is reference only.** Design skeletons, dummy UIs, and `v9-imported-modules/`
+11. **Reference material is reference only.** Design skeletons, dummy UIs, and `modules/`
     are read for shape and behaviour. Nothing gets shipped by being copied in without a decision.
 
 ## Working agreements
@@ -79,5 +76,5 @@ any of these is a bug, not a judgement call.
 - **Grilling is welcome.** The user often invokes `/grill-me` before approving a plan; expect the
   design to be stress-tested and answer directly.
 - **Ask before installing anything.** Every `pip install` needs explicit per-install approval.
-- **Git.** The repo root is `VideoOCR-AI/`. Commit only when asked. Still record changes in `CHANGELOG.md`.
+- **Git.** The repo root is `VideoOCR-AI/`. Commit only when asked. Still record changes in `changelog.md`.
 - **Do not read or copy V7/V8 code.** Standing rule from V9 onward.
