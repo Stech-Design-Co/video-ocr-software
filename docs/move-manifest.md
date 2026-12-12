@@ -44,9 +44,9 @@ Old path -> new path, from `git diff -M --name-status`:
 | `v9/.claude/CLAUDE.md` | `archive/v9-notes/CLAUDE.md` |
 | `v9/outputs/` | `lab-data/outputs/` |
 
-Still in `v9/` (waiting for approval to delete): `V9Modules.zip`, `__pycache__/`, `modules/` (cache only). Still in `v11/`: `v9-imported-modules/` (a duplicate of `modules/`).
+Deleted after a hash re-check against `modules/` and the `v9.0.0` tag: `v9/V9Modules.zip`, the `__pycache__` folders and the duplicate `v9-imported-modules/` copy. The empty `v9/` and `v11/` folders were removed. Those files were byte-identical to `modules/`, so nothing is lost.
 
-To undo Phase 2, run from the repo root:
+To undo Phase 2, run from the repo root (recreate `v9/.claude/` first):
 
 ```
 mv archive/v7 v7
@@ -60,6 +60,20 @@ mv archive/v9-notes/CLAUDE.md v9/.claude/CLAUDE.md
 mv lab-data/outputs v9/outputs
 ```
 
-## Phase 3 (optional, not done)
+## Phase 3 (local only, done 2026-12-12)
 
-`video-resources/`, `results/`, `img-7471-v6-hybrid-debug/` -> `lab-data/`.
+File counts matched before and after (7247, 16156 and 24 files).
+
+| Old path | New path |
+|---|---|
+| `video-resources/` | `lab-data/video-resources/` |
+| `results/` | `lab-data/results/` |
+| `img-7471-v6-hybrid-debug/` | `lab-data/debug-frames/` |
+
+To undo Phase 3, run from the repo root:
+
+```
+mv lab-data/video-resources video-resources
+mv lab-data/results results
+mv lab-data/debug-frames img-7471-v6-hybrid-debug
+```

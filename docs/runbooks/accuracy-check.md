@@ -6,7 +6,7 @@ and does it flag the times it does not?
 ## Inputs
 
 - A completed run: `Outputs/<video_name>/<video_name>.xlsx`.
-- Ground truth: `VideoOCR-AI\results\<video_name>\<video_name>_temperature_data.xlsx`, columns
+- Ground truth: `VideoOCR-AI\lab-data\results\<video_name>\<video_name>_temperature_data.xlsx`, columns
   `Confidence`, `Flag`, `Time(s)`, `Temp`, `Actual`, `Error`. **`Actual` is the human-verified
   value** — that is the column to compare against.
 

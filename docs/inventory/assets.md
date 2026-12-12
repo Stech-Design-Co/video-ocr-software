@@ -5,7 +5,7 @@ to `VideoOCR-AI\`.
 
 ## Test videos
 
-`video-resources\edited\composite-training-resources\` — pre-cropped to the display, ready to feed
+`lab-data\video-resources\edited\composite-training-resources\` — pre-cropped to the display, ready to feed
 the pipeline:
 
 | File | Size | Notes |
@@ -19,20 +19,20 @@ of the same footage — the V9 pipeline names its output folder after the input 
 input was how past runs were kept apart. Worth replacing with an explicit run-name setting rather
 than duplicating gigabyte files.
 
-`video-resources\edited\real-test-samples\` — `IMG_7448.mp4`, `IMG_7449.mp4`, `IMG_7471.mp4`. Real
-test footage, not composites. Raw `.MOV` originals in `video-resources\real-test-samples\` and
-`video-resources\raw-mov\` (Elastocaloric IR, Elastocaloric POE, iPhone).
+`lab-data\video-resources\edited\real-test-samples\` — `IMG_7448.mp4`, `IMG_7449.mp4`, `IMG_7471.mp4`. Real
+test footage, not composites. Raw `.MOV` originals in `lab-data\video-resources\real-test-samples\` and
+`lab-data\video-resources\raw-mov\` (Elastocaloric IR, Elastocaloric POE, iPhone).
 
 ## Ground truth
 
-`results\<video_name>\<video_name>_temperature_data.xlsx`. Columns: `Confidence`, `Flag`, `Time(s)`,
+`lab-data\results\<video_name>\<video_name>_temperature_data.xlsx`. Columns: `Confidence`, `Flag`, `Time(s)`,
 `Temp`, `Actual`, `Error` — so both the machine reading and the human-verified value are present.
 
 Hand-checked ground truth exists for `G6-G7-VideoEdit` and `G3-G2-C21-C28-VideoEdit`. The real
 readings drift slowly, which is exactly the pattern the temporal check has to tolerate without
 flagging. (Actual values are lab data and are kept out of this repo.)
 
-`results\` also holds V6-Hybrid-era outputs (`IMG_7448_T1`, `IMG_7448_T2`, `IMG_7449`,
+`lab-data\results\` also holds V6-Hybrid-era outputs (`IMG_7448_T1`, `IMG_7448_T2`, `IMG_7449`,
 `IMG_7471_T1`, `IMG_7471_T2`, `V6Hybrid3TrialResults.xlsx`) — useful for comparing the classic-OCR
 era against the VLM era.
 

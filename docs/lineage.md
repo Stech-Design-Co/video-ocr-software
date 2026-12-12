@@ -15,7 +15,7 @@ side by side under `VideoOCR-AI/`.
 
 All named `*extract_temp_from_video.py`. Single-script tools built around conventional OCR with
 heavy preprocessing. V6 Hybrid was the workhorse — most of the ground-truth spreadsheets under
-`VideoOCR-AI/results/` were produced or checked with it.
+`VideoOCR-AI/lab-data/results/` were produced or checked with it.
 
 ## V7 — fine-tuning attempt
 
@@ -85,6 +85,6 @@ Things V10 left behind that V11 can still use:
 
 ## V11 — this version
 
-`VideoOCR-AI/v11/`. Starts with the V9 modules copied verbatim into `modules/` and
+`docs/` (formerly `v11/`). Starts with the V9 modules copied verbatim into `modules/` and
 this `docs/` folder. The angle is TBD; it gets recorded in `spec.md` and in
 `decisions/` once decided.

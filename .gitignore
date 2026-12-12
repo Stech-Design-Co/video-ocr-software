@@ -1,7 +1,4 @@
 # lab data: never commit (footage, readings, frames)
-/video-resources/
-/results/
-/img-7471-v6-hybrid-debug/
 outputs/
 Outputs/
 *.mp4
@@ -29,8 +26,6 @@ __pycache__/
 *.pyc
 
 # old versions and design exports: local only (history is in tags)
-/v9/
-/v11/v9-imported-modules/
 
 # session handoff transcripts
 handoff-transcript.json
