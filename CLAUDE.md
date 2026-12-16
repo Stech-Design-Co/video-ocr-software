@@ -8,8 +8,8 @@ that feels familiar. Human docs: `docs/`. Code: `modules/`. When something is de
 there in the same change.
 
 ## Verify
-TBD: the test + scorer command from increment 1 of `.claude/project/plans/00-v9.5.0-build-plan.md`.
-A change is done when it passes.
+`python -m unittest discover -s tests` (stdlib, no installs), then `python modules/scorer.py`
+for accuracy against `lab-data/validated/`. A change is done when it passes.
 
 ## Principles
 - Readings are evidence. Flag doubtful ones; never correct, smooth or drop them.
