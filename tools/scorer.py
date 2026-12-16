@@ -1,9 +1,9 @@
 """scorer - compare a run's readings with a hand-checked (validated) sheet.
 
 Usage (from the repo root):
-  python modules/scorer.py                      baseline: every validated sheet's own
+  python tools/scorer.py                      baseline: every validated sheet's own
                                                 machine reading vs its Actual column
-  python modules/scorer.py RUN.xlsx VIDEO_DIR   score a run sheet against VIDEO_DIR's
+  python tools/scorer.py RUN.xlsx VIDEO_DIR   score a run sheet against VIDEO_DIR's
                                                 validated sheet
 
 Sheet headers vary between versions, so columns are found by name. Rows whose

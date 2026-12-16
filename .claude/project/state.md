@@ -6,6 +6,7 @@ v9.5.0 detail: `spec.md`.
 
 ## Decided
 
+- 2026-12-16: Increments 2, 3 and 6 built and unit-tested (fake endpoint, fake llama-server); not yet run on a real model. App prompt and message layout now match the bench so the calibrated cutoffs apply. Grammar on llama-server, JSON schema elsewhere. Testing tools live in `tools/`, not `modules/`.
 - 2026-12-15: v9.5.0 scope = harden V9, make LM Studio optional, ship one double-click portable build.
   No Rust rewrite, no new front end, no Hugging Face model manager; an optional endpoint URL + API key is allowed (see below). See `spec.md`.
 

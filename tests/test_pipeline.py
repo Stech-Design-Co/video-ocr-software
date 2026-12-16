@@ -1,0 +1,150 @@
+"""Pipeline: run folders, read cache and resume, Excel output, run.log (fake engine, synthetic video)."""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import cv2
+import numpy as np
+from openpyxl import load_workbook
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "modules"))
+from config import Config  # noqa: E402
+from engine import ReadResult  # noqa: E402
+import pipeline  # noqa: E402
+
+
+class Fake:
+    """Reads a value from the frame's mean brightness; counts calls; can die after N reads."""
+    engine_name = "fake:m"
+
+    def __init__(self, die_after=None, conf=0.9):
+        self.calls, self.die_after, self.conf = 0, die_after, conf
+
+    def read(self, image):
+        if self.die_after is not None and self.calls >= self.die_after:
+            raise RuntimeError("killed")
+        self.calls += 1
+        v = int(cv2.imread(str(image)).mean())
+        return ReadResult(f"{v}.5", None, self.conf, self.engine_name, [("1", self.conf, [])])
+
+
+def make_video(path, seconds=4, fps=5):
+    w = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), fps, (64, 48))
+    for s in range(seconds):
+        for _ in range(fps):
+            w.write(np.full((48, 64, 3), 20 + 40 * s, np.uint8))
+    w.release()
+
+
+class PipelineTests(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self._tmp.cleanup)
+        self.tmp = Path(self._tmp.name)
+        self.video = self.tmp / "clip.mp4"
+        make_video(self.video)
+        self.cfg = Config(outputs_dir=str(self.tmp / "out"))
+        self.cfg.validation.judge = False
+        self.cfg.validation.temporal_check = False
+        self.cfg.filter_name = "unfiltered"
+
+    def run_video(self, engine=None, **kw):
+        return pipeline.process_video(self.video, self.cfg, engine or Fake(), **kw)
+
+    def test_folders_unique_never_overwritten(self):
+        a = self.run_video()
+        b = self.run_video()
+        c = self.run_video(run_name="my run!")
+        self.assertEqual(len({a.parent, b.parent, c.parent}), 3)
+        self.assertTrue(all(p.is_file() for p in (a, b, c)))
+        self.assertIn("qwen-qwen3-vl-4b", a.parent.name)
+        self.assertTrue(c.parent.name.endswith("_my-run"))
+        self.assertTrue(a.parent.name.startswith("clip_"))
+
+    def test_cache_hit_skips_engine(self):
+        e1, e2 = Fake(), Fake()
+        self.run_video(e1)
+        self.run_video(e2)
+        self.assertEqual(e1.calls, 4)
+        self.assertEqual(e2.calls, 0)
+
+    def test_cache_changes_with_engine_settings(self):
+        self.run_video(Fake())
+        other = Fake()
+        other.temperature = 0.7
+        self.run_video(other)
+        self.assertEqual(other.calls, 4)
+
+    def test_killed_run_resumes(self):
+        with self.assertRaises(RuntimeError):
+            self.run_video(Fake(die_after=2))
+        e = Fake()
+        out = self.run_video(e)
+        self.assertEqual(e.calls, 2)  # only the missing frames
+        self.assertEqual(load_workbook(out).active.max_row, 5)
+
+    def test_torn_cache_line_does_not_eat_next_record(self):
+        self.run_video(Fake())
+        cache = self.tmp / "out" / pipeline.CACHE_NAME
+        cache.write_text(cache.read_text(encoding="utf-8").rstrip("\n")[:-20], encoding="utf-8")
+        self.run_video(Fake())  # re-reads the torn frame, appends it after a newline
+        e = Fake()
+        self.run_video(e)
+        self.assertEqual(e.calls, 0)
+
+    def test_cache_changes_with_logprobs(self):
+        self.run_video(Fake())
+        other = Fake()
+        other.logprobs = False
+        self.run_video(other)
+        self.assertEqual(other.calls, 4)
+
+    def test_cached_read_keeps_confidence_and_char_probs(self):
+        self.run_video(Fake(conf=0.42))
+        frames = sorted((next((self.tmp / "out").glob("clip_*")) / "all_frames").glob("*.png"))
+        got = pipeline.read_frames([pipeline.SampledFrame(0, frames[0])], Fake(),
+                                   cache=self.tmp / "out" / pipeline.CACHE_NAME)
+        self.assertEqual(got[0].confidence, 0.42)
+        self.assertEqual(got[0].char_probs, [["1", 0.42, []]])
+
+    def test_excel_column_fill_chart(self):
+        # frames read 20.5, 60.5, 100.5, 140.5; a range check flags the last two
+        self.cfg.validation.range_check = True
+        self.cfg.validation.range_max = 100
+        out = self.run_video()
+        ws = load_workbook(out).active
+        hdr = [c.value for c in ws[1]]
+        self.assertEqual(hdr[:12], pipeline.EXCEL_HEADERS[:12])
+        self.assertEqual(hdr[12], "read_confidence")
+        self.assertEqual(ws.cell(2, 13).value, 0.9)
+        self.assertEqual(ws.cell(2, 10).value, "no")
+        self.assertEqual(ws.cell(5, 10).value, "yes")
+        self.assertEqual(ws.cell(5, 1).fill.fgColor.rgb[-6:], "FFC7CE")
+        self.assertNotEqual(ws.cell(2, 1).fill.fgColor.rgb[-6:], "FFC7CE")
+        self.assertEqual(ws.cell(5, 14).value, ws.cell(5, 5).value)
+        self.assertIsNone(ws.cell(2, 14).value)
+        self.assertEqual(len(ws._charts), 1)
+        self.assertEqual(len(ws._charts[0].series), 2)
+        self.assertTrue(ws.conditional_formatting)
+
+    def test_none_confidence_is_na(self):
+        out = self.run_video(Fake(conf=None))
+        self.assertEqual(load_workbook(out).active.cell(2, 13).value, "N/A")
+
+    def test_run_log_written(self):
+        out = self.run_video()
+        log = (out.parent / "run.log").read_text(encoding="utf-8")
+        self.assertIn("sampling:", log)
+        self.assertIn("total:", log)
+
+    def test_run_log_has_traceback(self):
+        with self.assertRaises(RuntimeError):
+            self.run_video(Fake(die_after=1))
+        log = (next((self.tmp / "out").glob("clip_*")) / "run.log").read_text(encoding="utf-8")
+        self.assertIn("Traceback", log)
+        self.assertIn("killed", log)
+
+
+if __name__ == "__main__":
+    unittest.main()

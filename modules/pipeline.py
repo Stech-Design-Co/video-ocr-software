@@ -6,30 +6,61 @@ their interfaces (HARD RULE #7).
 
 The selected filter is applied at SAMPLE time: the image written to all_frames/
 is exactly what the model reads, so every filter is auditable on disk. All
-results for a video live under Outputs/<video_name>/ (resolved against the
-project root, so the location does not depend on the launch directory).
+results of a run live under Outputs/<video>_<time>_<model>[_<run name>]/ (resolved against the
+project root, so the location does not depend on the launch directory). Each run gets its
+own folder, never overwritten (see intake).
 """
 from __future__ import annotations
 
+import hashlib
+import json
+import re
 import shutil
 import subprocess
 import threading
 import time
-from dataclasses import dataclass
+import traceback
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 
 import cv2
 import numpy as np
 from openpyxl import Workbook
+from openpyxl.chart import LineChart, Reference
+from openpyxl.formatting.rule import ColorScaleRule
+from openpyxl.styles import Font, PatternFill
 
 from config import Config, FilterParams
-from engine import Engine, LMStudioEngine, ReadResult
+from config import LOCAL_MODELS
+from engine import Engine, ChatEngine, ReadResult
+from runtime import APP_ROOT, LlamaServer
 from validation import FrameValidation, validate
 
 # Project root = the modules/ directory's parent (the repo root). Output paths resolve against
 # this so results land in Outputs/ at the repo root regardless of where the script is launched.
 _ROOT = Path(__file__).resolve().parent.parent
+
+
+_SERVER: LlamaServer | None = None  # the one bundled server, kept loaded between runs
+
+
+def make_engine(cfg: Config, role: str) -> ChatEngine:
+    """Reader or judge engine for cfg.backend. Local: starts (or swaps) the bundled
+    llama-server to that model; endpoint: LM Studio or a hosted API, key optional."""
+    global _SERVER
+    if cfg.backend == "local":
+        name = cfg.local_reader if role == "reader" else cfg.local_judge
+        folder, weights, mmproj = LOCAL_MODELS[name]
+        d = Path(cfg.models_dir)
+        d = (d if d.is_absolute() else APP_ROOT / d) / folder
+        if _SERVER is None:
+            _SERVER = LlamaServer(_outputs_root(cfg) / "_logs")
+        url = _SERVER.start(d / weights, d / mmproj, name)
+        return ChatEngine(url, name, cfg.system_prompt, cfg.temperature, cfg.top_k, structured="grammar")
+    model = cfg.backend_model_id if role == "reader" else cfg.judge_model_id
+    return ChatEngine(cfg.base_url, model, cfg.system_prompt, cfg.temperature, cfg.top_k,
+                      api_key=cfg.api_key or None)
 
 
 def _outputs_root(cfg: Config) -> Path:
@@ -149,20 +180,40 @@ def apply_filter(img: np.ndarray, filter_name: str, p: FilterParams) -> np.ndarr
 # --------------------------------------------------------------------------
 # Intake
 # --------------------------------------------------------------------------
-def intake(video_path: str | Path, cfg: Config) -> tuple[Path, Path, Path]:
-    """Verify the video exists and create Outputs/<name>/{all_frames,flagged_frames}.
+def _safe(text: str) -> str:
+    """Make text safe to use in a folder name."""
+    return re.sub(r"[^A-Za-z0-9._-]+", "-", text).strip("-")
 
-    Returns (base_dir, frames_dir, flagged_dir). base_dir also holds the xlsx and
-    settings.txt. Re-running the same video overwrites its folder.
+
+def intake(
+    video_path: str | Path, cfg: Config, run_name: str | None = None,
+) -> tuple[Path, Path, Path]:
+    """Verify the video exists and create a fresh run folder.
+
+    The folder is Outputs/<video stem>_<YYYYmmdd-HHMMSS>_<model id>[_<run name>]/
+    holding {all_frames,flagged_frames}, the xlsx, settings.txt and run.log. It is
+    never overwritten: if the name is taken, -2, -3 ... is appended. The video is
+    read in place (no copy). Returns (base_dir, frames_dir, flagged_dir).
     """
     video_path = Path(video_path)
     if not video_path.is_file():
         raise FileNotFoundError(f"Video not found: {video_path}")
-    base = _outputs_root(cfg) / video_path.stem
+    name = f"{video_path.stem}_{datetime.now():%Y%m%d-%H%M%S}_{_safe(cfg.backend_model_id)}"
+    if run_name and _safe(run_name):
+        name += f"_{_safe(run_name)}"
+    root = _outputs_root(cfg)
+    base, n = root / name, 1
+    while True:
+        try:
+            base.mkdir(parents=True)
+            break
+        except FileExistsError:
+            n += 1
+            base = root / f"{name}-{n}"
     frames_dir = base / "all_frames"
     flagged_dir = base / "flagged_frames"
-    frames_dir.mkdir(parents=True, exist_ok=True)
-    flagged_dir.mkdir(parents=True, exist_ok=True)
+    frames_dir.mkdir()
+    flagged_dir.mkdir()
     return base, frames_dir, flagged_dir
 
 
@@ -236,9 +287,21 @@ def sample_frames(
 # --------------------------------------------------------------------------
 # Reading (per frame, stateless via the engine)
 # --------------------------------------------------------------------------
+CACHE_NAME = "read_cache.jsonl"
+_KEY_ATTRS = ("engine_name", "system_prompt", "temperature", "top_k", "seed", "max_tokens", "structured", "logprobs",
+              "level")
+
+
+def _cache_key(frame_path: Path, engine: Engine) -> str:
+    """Hash of the frame bytes plus every engine setting that changes the answer."""
+    h = hashlib.sha256(frame_path.read_bytes()).hexdigest()
+    cfg = json.dumps([getattr(engine, a, None) for a in _KEY_ATTRS])
+    return f"{h}|{cfg}"
+
+
 def read_frames(
     frames: list[SampledFrame], engine: Engine,
-    progress=None, stage: str = "reading", cancel=None, sink=None,
+    progress=None, stage: str = "reading", cancel=None, sink=None, cache: Path | None = None,
 ) -> list[ReadResult]:
     """Read each saved (already-filtered) frame through the engine.
 
@@ -246,15 +309,39 @@ def read_frames(
     no filtering happens here. `progress`, if given, is called as
     progress(stage, current, total). If a `cancel` Event is set, raise Cancelled
     at the next frame boundary. `sink`, if given, is the list to append into (so a
-    caller still holds the partial reads after a cancellation).
+    caller still holds the partial reads after a cancellation). `cache`, if given,
+    is a jsonl file of earlier reads: a frame with the same bytes and engine
+    settings reuses its stored ReadResult (reads are deterministic), and every new
+    read is appended at once, so a killed run resumes where it stopped.
     """
     results: list[ReadResult] = sink if sink is not None else []
+    done: dict[str, ReadResult] = {}
+    if cache is not None and cache.is_file():
+        text = cache.read_text(encoding="utf-8")
+        if text and not text.endswith("\n"):  # torn last line: end it so the next append is not glued on
+            with cache.open("a", encoding="utf-8") as f:
+                f.write("\n")
+        for line in text.splitlines():
+            try:
+                rec = json.loads(line)
+                done[rec["k"]] = ReadResult(**rec["r"])
+            except (ValueError, KeyError, TypeError):
+                continue  # a half-written last line from a killed run
     total = len(frames)
     for i, sf in enumerate(frames, start=1):
         if cancel is not None and cancel.is_set():
             raise Cancelled()
-        # engine.read accepts a path and fails fast if the file is missing.
-        results.append(engine.read(sf.frame_path))
+        key = _cache_key(sf.frame_path, engine) if cache is not None else None
+        r = done.get(key)
+        if r is None:
+            # engine.read accepts a path and fails fast if the file is missing.
+            r = engine.read(sf.frame_path)
+            if cache is not None:
+                cache.parent.mkdir(parents=True, exist_ok=True)
+                with cache.open("a", encoding="utf-8") as f:
+                    f.write(json.dumps({"k": key, "r": asdict(r)}) + "\n")
+                done[key] = r
+        results.append(r)
         if progress is not None:
             progress(stage, i, total)
     return results
@@ -266,8 +353,10 @@ def read_frames(
 EXCEL_HEADERS = [
     "time_s", "frame", "raw_reading", "judge_reading", "parsed_value",
     "format_check", "range_check", "temporal_check", "judge", "flagged",
-    "flag_reason", "confidence",
+    "flag_reason", "confidence", "read_confidence", "flagged_value",
 ]
+_FLAG_FILL = PatternFill("solid", fgColor="FFC7CE")
+_HEAD_FILL = PatternFill("solid", fgColor="D9E1F2")
 
 
 def write_excel(
@@ -288,6 +377,9 @@ def write_excel(
     ws = wb.active
     ws.title = video_name[:31]  # Excel sheet-name length limit
     ws.append(EXCEL_HEADERS)
+    for c in ws[1]:
+        c.font, c.fill = Font(bold=True), _HEAD_FILL
+    ws.freeze_panes = "A2"
     for sf, r, fv in zip(frames, results, validations):
         parsed_num = float(fv.parsed_value) if fv.parsed_value is not None else ""
         ws.append([
@@ -303,7 +395,33 @@ def write_excel(
             "yes" if fv.flagged else "no",
             ";".join(fv.flag_reasons),
             "N/A" if fv.confidence is None else fv.confidence,
+            # the engine's measured min token probability (not the judge confidence above)
+            "N/A" if r.confidence is None else r.confidence,
+            # same value, only on flagged rows: the chart's marker-only series
+            parsed_num if fv.flagged and parsed_num != "" else None,
         ])
+        if fv.flagged:
+            for c in ws[ws.max_row]:
+                c.fill = _FLAG_FILL
+    n = ws.max_row
+    if n > 1:
+        col = EXCEL_HEADERS.index("read_confidence") + 1
+        letter = ws.cell(1, col).column_letter
+        ws.conditional_formatting.add(f"{letter}2:{letter}{n}", ColorScaleRule(
+            start_type="num", start_value=0.5, start_color="F8696B",
+            end_type="num", end_value=1, end_color="63BE7B"))
+        chart = LineChart()
+        chart.title, chart.x_axis.title, chart.y_axis.title = "Readings over time", "time_s", "reading"
+        chart.add_data(Reference(ws, min_col=5, min_row=1, max_row=n), titles_from_data=True)
+        chart.add_data(Reference(ws, min_col=col + 1, min_row=1, max_row=n), titles_from_data=True)
+        chart.set_categories(Reference(ws, min_col=1, min_row=2, max_row=n))
+        chart.series[1].marker.symbol = "circle"
+        chart.series[1].marker.size = 8
+        chart.series[1].marker.graphicalProperties.solidFill = "C00000"
+        chart.series[1].graphicalProperties.line.noFill = True  # markers only
+        chart.x_axis.delete = chart.y_axis.delete = False
+        chart.width, chart.height = 24, 11
+        ws.add_chart(chart, f"{ws.cell(1, col + 3).column_letter}2")
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(out_path)
@@ -354,11 +472,8 @@ def check_gpu(cfg: Config) -> str:
         return "⚠️ nvidia-smi unavailable - cannot detect GPU (NVIDIA driver missing?)."
     gpu_name = base[0][2]
 
-    engine = LMStudioEngine(
-        cfg.base_url, cfg.backend_model_id, cfg.system_prompt,
-        cfg.temperature, cfg.top_k,
-    )
     try:
+        engine = make_engine(cfg, "reader")
         engine.verify_model_available()
     except Exception as e:  # surface clearly, never crash the GUI
         return f"⚠️ Cannot reach LM Studio / back-end model: {e}"
@@ -505,6 +620,7 @@ def process_video(
     on_flagged=None,
     log=None,
     cancel=None,
+    run_name: str | None = None,
 ) -> Path:
     """Full pipeline: intake -> sample+filter -> read -> validate -> Excel.
 
@@ -515,27 +631,28 @@ def process_video(
     and flagged frames are COPIED (never moved/altered) into flagged_frames/.
     Fails fast if a model is unavailable. If a `cancel` Event is set mid-run, the
     sample/read loops raise Cancelled (carrying a PartialRun) at the next frame
-    boundary, which the caller may finalize via finalize_partial().
+    boundary, which the caller may finalize via finalize_partial(). Each run gets a
+    new folder (see intake), optionally tagged with `run_name`; its run.log holds the
+    log lines and any traceback. Reads are cached under the outputs root, so
+    re-running a killed video re-reads only the missing frames.
     """
     video_path = Path(video_path)
     if engine is None:
-        engine = LMStudioEngine(
-            cfg.base_url, cfg.backend_model_id, cfg.system_prompt,
-            cfg.temperature, cfg.top_k,
-        )
-    # verify_model_available is LM Studio-specific (not part of the Engine
+        engine = make_engine(cfg, "reader")
+    # verify_model_available is ChatEngine-specific (not part of the Engine
     # protocol), so guard with hasattr to keep other engines pluggable.
     if hasattr(engine, "verify_model_available"):
         engine.verify_model_available()
 
-    base, frames_dir, flagged_dir = intake(video_path, cfg)
+    base, frames_dir, flagged_dir = intake(video_path, cfg, run_name)
     settings_path = base / "settings.txt"
     _write_settings_header(settings_path, video_path, cfg)
 
     def _log(line: str) -> None:
-        """Append a timing/summary line to settings.txt and the live console."""
-        with settings_path.open("a", encoding="utf-8") as f:
-            f.write(line + "\n")
+        """Append a timing/summary line to settings.txt, run.log and the live console."""
+        for path in (settings_path, base / "run.log"):
+            with path.open("a", encoding="utf-8") as f:
+                f.write(line + "\n")
         if log is not None:
             log(line)
 
@@ -545,6 +662,7 @@ def process_video(
     judge_list: list[ReadResult] = []
     judge_results: list[ReadResult] | None = None
     stage = "sampling"
+    cache = _outputs_root(cfg) / CACHE_NAME
     try:
         # --- sampling ---
         t0 = time.perf_counter()
@@ -558,26 +676,48 @@ def process_video(
         stage = "reading"
         t0 = time.perf_counter()
         read_frames(frames, engine, progress=progress, stage="reading",
-                    cancel=cancel, sink=results)
+                    cancel=cancel, sink=results, cache=cache)
         _log(f"reading: {_fmt_hms(time.perf_counter() - t0)}")
 
         # --- judging (separate model, after the back-end pass) ---
         if cfg.validation.enabled and cfg.validation.judge:
             stage = "judging"
-            if judge_engine is None:
-                judge_engine = LMStudioEngine(
-                    cfg.base_url, cfg.judge_model_id, cfg.system_prompt,
-                    cfg.temperature, cfg.top_k,
-                )
-            if cfg.validation.judge_swap_mode == "manual" and on_manual_swap is not None:
+            if cfg.backend == "endpoint" and cfg.validation.judge_swap_mode == "manual" \
+                    and on_manual_swap is not None:
                 on_manual_swap()  # block until the user loads the judge model
+            if judge_engine is None:
+                judge_engine = make_engine(cfg, "judge")  # local: swaps the server to the judge
             if hasattr(judge_engine, "verify_model_available"):
                 judge_engine.verify_model_available()
             t0 = time.perf_counter()
             read_frames(frames, judge_engine, progress=progress, stage="judging",
-                        cancel=cancel, sink=judge_list)
+                        cancel=cancel, sink=judge_list, cache=cache)
             judge_results = judge_list
             _log(f"judging: {_fmt_hms(time.perf_counter() - t0)}")
+
+        # --- validation ---
+        if progress is not None:
+            progress("validating", 0, 1)  # switch the status label off the read stage
+        t0 = time.perf_counter()
+        validations = validate(results, judge_results, cfg)
+        _log(f"validation: {_fmt_hms(time.perf_counter() - t0)}")
+
+        # Copy (never move) flagged frames for human review, counting as we go.
+        flagged_n = 0
+        for sf, fv in zip(frames, validations):
+            if fv.flagged:
+                shutil.copy2(sf.frame_path, flagged_dir / sf.frame_path.name)
+                flagged_n += 1
+        # Report the count structurally (the GUI tally must not depend on parsing a
+        # human-readable log line); the log line below is for the file/console only.
+        if on_flagged is not None:
+            on_flagged(flagged_n)
+        _log(f"flagged: {flagged_n}")
+
+        out_path = base / f"{video_path.stem}.xlsx"
+        write_excel(video_path.stem, frames, results, validations, out_path)
+        _log(f"total: {_fmt_hms(time.perf_counter() - run_t0)}")
+        return out_path
     except Cancelled:
         partial = PartialRun(
             cfg=cfg, base=base, settings_path=settings_path,
@@ -586,27 +726,6 @@ def process_video(
         )
         _log(f"CANCELLED during {stage} ({len(results)} of {len(frames)} frames read)")
         raise Cancelled(partial) from None
-
-    # --- validation ---
-    if progress is not None:
-        progress("validating", 0, 1)  # switch the status label off the read stage
-    t0 = time.perf_counter()
-    validations = validate(results, judge_results, cfg)
-    _log(f"validation: {_fmt_hms(time.perf_counter() - t0)}")
-
-    # Copy (never move) flagged frames for human review, counting as we go.
-    flagged_n = 0
-    for sf, fv in zip(frames, validations):
-        if fv.flagged:
-            shutil.copy2(sf.frame_path, flagged_dir / sf.frame_path.name)
-            flagged_n += 1
-    # Report the count structurally (the GUI tally must not depend on parsing a
-    # human-readable log line); the log line below is for the file/console only.
-    if on_flagged is not None:
-        on_flagged(flagged_n)
-    _log(f"flagged: {flagged_n}")
-
-    out_path = base / f"{video_path.stem}.xlsx"
-    write_excel(video_path.stem, frames, results, validations, out_path)
-    _log(f"total: {_fmt_hms(time.perf_counter() - run_t0)}")
-    return out_path
+    except Exception:
+        _log(traceback.format_exc())
+        raise

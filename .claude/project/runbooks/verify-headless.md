@@ -49,7 +49,7 @@ the pattern the V9 build used to check every module before the expensive run.
 
 ## When you do need a real model
 
-Read a handful of frames, not a video. Point `LMStudioEngine` at frames already sitting in a past
+Read a handful of frames, not a video. Point `ChatEngine` at frames already sitting in a past
 run's `all_frames/` (see [../inventory/assets.md](../inventory/assets.md)) and compare against that
 run's Excel. That exercises the real API path in seconds instead of hours.
 

@@ -12,14 +12,24 @@ from typing import Literal
 # Shared system prompt - fed to BOTH the back-end and the judge (independence
 # comes from using a different model, not different instructions).
 SYSTEM_PROMPT = (
-    "Read the number shown on the digital display in the image. "
-    "Output only that number, exactly as shown, including the decimal point. "
-    "No words, units, symbols, or explanation."
+    # Same words the model bench calibrated the confidence cutoffs on (tools/bench.py);
+    # changing them means re-running the bench.
+    'Read the number on the digital display. Answer as JSON: {"reading": "<number>"}.'
 )
 
 SamplingMethod = Literal["laplacian", "first_frame"]
 FilterName = Literal["unfiltered", "greyscale", "contrast", "black_and_white", "adaptive"]
 SwapMode = Literal["auto", "manual"]
+Backend = Literal["local", "endpoint"]
+
+# Models the bundled llama-server can run: name -> (folder in models_dir, weights, vision projector).
+# The same files the model bench calibrated (tools/bench.py).
+LOCAL_MODELS = {
+    "qwen3.5-9b": ("Qwen3.5-9B-GGUF", "Qwen3.5-9B-Q6_K.gguf", "mmproj-F16.gguf"),
+    "qwen3-vl-8b": ("Qwen3-VL-8B-Instruct-GGUF", "Qwen3VL-8B-Instruct-Q8_0.gguf",
+                    "mmproj-Qwen3VL-8B-Instruct-Q8_0.gguf"),
+    "glm-4.6v-flash": ("GLM-4.6V-Flash-GGUF", "GLM-4.6V-Flash-Q4_K_M.gguf", "mmproj-GLM-4.6V-Flash-Q8_0.gguf"),
+}
 Interpolation = Literal["nearest", "linear", "cubic"]
 AdaptiveMethod = Literal["mean", "gaussian"]
 
@@ -82,7 +92,13 @@ class Config:
     allow_negative: bool = False
     system_prompt: str = SYSTEM_PROMPT
 
-    # --- LM Studio connection ---
+    # --- back-end: "local" = bundled llama-server, "endpoint" = any OpenAI-compatible URL ---
+    backend: Backend = "local"
+    models_dir: str = "models"          # relative names resolve against the app folder
+    local_reader: str = "qwen3.5-9b"
+    local_judge: str = "glm-4.6v-flash"  # different lineage from the reader
+    # --- endpoint (LM Studio or hosted) ---
+    api_key: str = ""
     base_url: str = "http://127.0.0.1:1234/v1"
     backend_model_id: str = "qwen/qwen3-vl-4b"
     judge_model_id: str = "minicpm-v-4_5"

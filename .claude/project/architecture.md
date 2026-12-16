@@ -8,13 +8,13 @@ Five modules, ~1470 lines total, acyclic imports:
 
 ```
 config.py       102 lines   typed defaults only, no I/O
-engine.py       171 lines   ReadResult, Engine protocol, LMStudioEngine
+engine.py       230 lines   ReadResult, Engine protocol, ChatEngine (any OpenAI-compatible endpoint)
 validation.py   223 lines   normalize(), FrameValidation, checks, judge comparison
 pipeline.py     612 lines   orchestrator: intake, sample, filter, read, validate, Excel
 app.py          365 lines   Gradio UI — thin, no pipeline logic
 ```
 
-Import direction: `app → pipeline → {engine, validation} → config`. Imports are **bare**
+Import direction: `app → pipeline → {engine, validation, runtime} → config`. Imports are **bare**
 (`from config import Config`), so a launch works from any directory.
 
 ## Back-end
@@ -24,8 +24,9 @@ Import direction: `app → pipeline → {engine, validation} → config`. Import
 class ReadResult:
     raw_text: str             # exactly what the model output
     value: str | None         # normalized reading, filled downstream
-    confidence: float | None  # None unless a trustworthy source provides it
+    confidence: float | None  # min per-character token probability; None if unmeasured
     engine_name: str
+    char_probs: list | None   # (char, p, top-5 alternatives) per character of the reading
 
 @runtime_checkable
 class Engine(Protocol):
@@ -33,29 +34,37 @@ class Engine(Protocol):
     def read(self, image: str | Path | bytes) -> ReadResult: ...
 ```
 
-`LMStudioEngine` talks to LM Studio's OpenAI-compatible API over plain `requests` (deliberately not
-the `openai` SDK). Per read: a fresh `[system prompt, one image]` message list, greedy decoding,
-no history. `verify_model_available()` plus a per-read echo-check guard against LM Studio silently
-serving a different model than the one requested — that guard is LM Studio-specific and is called
-via `hasattr`, so other engines stay pluggable.
+`ChatEngine(base_url, model_id, system_prompt, ..., api_key, seed, structured, logprobs)` talks to any
+OpenAI-compatible `/chat/completions` endpoint (bundled llama-server, LM Studio, hosted APIs) over
+plain `requests` (deliberately not the `openai` SDK). Per read: a fresh `[system prompt, one image]`
+message list, temperature 0, fixed seed, no history. Structured output is `structured="grammar"`
+(GBNF, llama.cpp) or `"json_schema"` (others); logprobs with top-5 give the measured confidence. If
+the endpoint answers 400 to the optional fields (top_k, grammar/schema, logprobs) the engine drops
+them for the rest of the run and confidence becomes None. Transport errors and 5xx are retried; an
+empty answer is retried once. `verify_model_available()` plus a per-read echo-check (served model
+must start with the requested id) guard against silent model substitution; called via `hasattr`.
 
 ## Orchestration
 
 ```python
 process_video(video_path, cfg, engine=None, judge_engine=None,
               on_manual_swap=None, progress=None, on_flagged=None,
-              log=None, cancel=None) -> Path
+              log=None, cancel=None, run_name=None) -> Path
 ```
 
 The single entry point. Stages, in order:
 
-1. **intake** — open the video, read its frame rate, create `Outputs/<video_name>/{all_frames,
-   flagged_frames}`.
+1. **intake** — open the video, read its frame rate, create a fresh, never-overwritten run folder
+   `Outputs/<video>_<YYYYmmdd-HHMMSS>_<model id>[_<run_name>]/{all_frames,flagged_frames}` (the video
+   is read in place, not copied).
 2. **sample + filter** — `samples_per_second` (default 1.0) along the timeline. `laplacian` picks
    the sharpest frame per window by variance of the Laplacian; `first_frame` takes the first. No AI.
    **The filter is applied at save time**, so `all_frames/tNNNN.png` is exactly the image the model
    reads — every filter is auditable on disk.
-3. **read** — one back-end call per frame, stateless, greedy.
+3. **read** — one back-end call per frame, stateless, greedy. Reads are cached in
+   `Outputs/read_cache.jsonl`, keyed by sha256 of the frame bytes + engine name, system prompt and
+   decoding settings; a re-run of a killed video re-reads only the missing frames (the cache keeps
+   `confidence` and `char_probs`).
 4. **judge pass** (if enabled) — a second, independent pass over every frame with a *different*
    model, run after the reader pass finishes, so the two models never need to be resident at once.
 5. **validate** — the post-pass over the full series (below).
@@ -114,10 +123,12 @@ Every flag records **which check produced it**, so a reviewer knows why.
 ## Output contract
 
 ```
-Outputs/<video_name>/
+Outputs/read_cache.jsonl   shared per-frame read cache
+Outputs/<video>_<time>_<model>[_<run_name>]/
+  run.log           the log lines plus any traceback
   all_frames/       t0000.png, t0001.png, ...   exactly what the model read
   flagged_frames/   copies of flagged frames
-  <video_name>.xlsx
+  <video>.xlsx
   settings.txt      [sampling] [filtering] [reading/format] [connection]
                     [validation] [hardware] [timing]
 ```
@@ -126,8 +137,14 @@ Excel — one sheet per video, one row per sampled second:
 
 ```
 time_s, frame, raw_reading, judge_reading, parsed_value, format_check,
-range_check, temporal_check, judge, flagged, flag_reason, confidence
+range_check, temporal_check, judge, flagged, flag_reason, confidence,
+read_confidence, flagged_value
 ```
+
+`confidence` is the judge-based one. `read_confidence` is the engine's measured min token
+probability ("N/A" when unmeasured), with a colour scale. Flagged rows are filled; `flagged_value`
+holds the parsed value on flagged rows only and feeds the marker-only series of the embedded line
+chart of readings over time.
 
 `parsed_value` is written as a real float (charts cleanly, no "number stored as text" warning) or
 blank. `raw_reading` and `judge_reading` are verbatim model text. `flag_reason` joins multiple
@@ -159,3 +176,17 @@ progress bar plus a live elapsed clock, a run log, a flagged count, Check GPU, C
 Discard / Save-partial choice, and an Excel download. It runs `process_video` on a worker thread and
 gates the manual model swap with a Continue button. Launches on an explicit
 `server_name=127.0.0.1, server_port=7860`, reusing the port if something already holds it.
+
+## Local runtime (`runtime.py`)
+
+`LlamaServer` runs the bundled llama.cpp `llama-server` (`runtime/llama/b13360/`, beside the app or
+the exe): CUDA build when `nvidia-smi` exists, else Vulkan on the discrete GPU (`--device`, since
+Vulkan also lists the integrated GPU). `start(model, mmproj, alias)` picks a free local port, waits
+for `/health` and returns the base URL; starting another model swaps (one server at a time, so
+reader and judge are never co-loaded). The child is in a Windows job object with
+kill-on-close, so it dies with the app even on a crash; `atexit` stops it on a normal exit.
+`pipeline.make_engine(cfg, role)` builds the reader/judge `ChatEngine`: `cfg.backend == "local"`
+starts or swaps the server to `LOCAL_MODELS[name]` under `cfg.models_dir` (structured="grammar");
+`"endpoint"` uses `cfg.base_url` + model id + optional `cfg.api_key`. The model list
+`config.LOCAL_MODELS` is shared with `tools/bench.py`, and `SYSTEM_PROMPT` is the bench's prompt, so
+the calibrated cutoffs apply to the app's reads.

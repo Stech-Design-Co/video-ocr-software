@@ -25,7 +25,7 @@ import time
 
 import gradio as gr
 
-from config import Config
+from config import LOCAL_MODELS, Config
 from pipeline import process_video, finalize_partial, check_gpu, Cancelled, _fmt_hms
 
 # Module-level coordination (single local user, one run at a time).
@@ -63,6 +63,7 @@ def _build_config(
     system_prompt, val_enabled, format_check, range_check, temporal_check, judge,
     range_min, range_max, temporal_window, temporal_cutoff, judge_swap_mode,
     base_url, backend_model_id, judge_model_id,
+    backend, local_reader, local_judge, models_dir, api_key,
 ) -> Config:
     """Map the widget values onto an explicit Config (HARD RULE #5)."""
     cfg = Config()
@@ -75,6 +76,11 @@ def _build_config(
     cfg.base_url = base_url
     cfg.backend_model_id = backend_model_id
     cfg.judge_model_id = judge_model_id
+    cfg.backend = backend
+    cfg.local_reader = local_reader
+    cfg.local_judge = local_judge
+    cfg.models_dir = models_dir
+    cfg.api_key = api_key
     v = cfg.validation
     v.enabled = bool(val_enabled)
     v.format_check = bool(format_check)
@@ -175,7 +181,7 @@ def _run(video, *settings):
         console = "\n".join(state["log"])
         flag_md = f"**Flagged:** {state['flagged']}"
         if await_swap:
-            yield ("Back-end pass complete. Load the judge model (MiniCPM) in "
+            yield ("Back-end pass complete. Load the judge model in "
                    "LM Studio, then click Continue.", console, flag_md, None,
                    show, cancel_live, hide, hide, run_off)
         else:
@@ -299,21 +305,31 @@ def build_ui() -> gr.Blocks:
                         tcut = gr.Number(value=3.5, label="Temporal cutoff",
                                          info="Sensitivity: lower = flags more, higher = flags fewer.")
                     jcheck = gr.Checkbox(
-                        value=True, label="AI judge (MiniCPM)",
+                        value=True, label="AI judge",
                         info="A second, different model re-reads every frame; disagreements are flagged. "
                              "Doubles reading time. On by default.")
                     jswap = gr.Radio(
                         ["auto", "manual"], value="auto", label="Judge swap mode",
-                        info="auto: LM Studio loads the judge model on demand. "
+                        info="Endpoint only. auto: the server loads the judge model on demand. "
                              "manual: you load it yourself and click Continue.")
-                with gr.Accordion("LM Studio connection", open=False):
-                    burl = gr.Textbox(value=cfg0.base_url, label="Base URL",
-                                      info="LM Studio local server address.")
+                with gr.Accordion("Models", open=False):
+                    backend = gr.Radio(["local", "endpoint"], value=cfg0.backend, label="Run models",
+                                       info="local: the bundled engine on this GPU, nothing else needed. "
+                                            "endpoint: LM Studio or a hosted API.")
+                    lread = gr.Dropdown(list(LOCAL_MODELS), value=cfg0.local_reader, label="Local reader")
+                    ljudge = gr.Dropdown(list(LOCAL_MODELS), value=cfg0.local_judge, label="Local judge",
+                                         info="Must differ from the reader.")
+                    mdir = gr.Textbox(value=cfg0.models_dir, label="Models folder",
+                                      info="Where model files live; relative to the app folder.")
+                    burl = gr.Textbox(value=cfg0.base_url, label="Endpoint base URL",
+                                      info="Endpoint only: LM Studio or any OpenAI-compatible API.")
                     bmid = gr.Textbox(value=cfg0.backend_model_id,
                                       label="Back-end model id",
                                       info="Model id of the primary reader.")
                     jmid = gr.Textbox(value=cfg0.judge_model_id, label="Judge model id",
                                       info="Model id of the independent judge (must differ from the reader).")
+                    akey = gr.Textbox(value=cfg0.api_key, label="API key", type="password",
+                                      info="Endpoint only; leave empty for LM Studio.")
                 run_btn = gr.Button("Run", variant="primary")
                 check_btn = gr.Button("Check GPU (dGPU vs iGPU)")
                 gpu_status = gr.Markdown("", label="GPU check")
@@ -330,7 +346,8 @@ def build_ui() -> gr.Blocks:
                 out_file = gr.File(label="Excel output")
 
         settings = [sps, smethod, fname, mask, neg, sysp, ven, fcheck, rcheck,
-                    tcheck, jcheck, rmin, rmax, twin, tcut, jswap, burl, bmid, jmid]
+                    tcheck, jcheck, rmin, rmax, twin, tcut, jswap, burl, bmid, jmid,
+                    backend, lread, ljudge, mdir, akey]
         run_outputs = [status, console, flagged, out_file,
                        cont_btn, cancel_btn, discard_btn, save_btn, run_btn]
         # show_progress="hidden" everywhere: no per-component overlay bars (the

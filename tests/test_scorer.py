@@ -5,7 +5,8 @@ from pathlib import Path
 
 import openpyxl
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "modules"))
+ROOT = Path(__file__).resolve().parent.parent
+sys.path[:0] = [str(ROOT / "modules"), str(ROOT / "tools")]
 from scorer import load_sheet, score, validated_sheet  # noqa: E402
 from validation import normalize  # noqa: E402
 
