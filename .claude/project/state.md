@@ -32,17 +32,18 @@ v9.5.0 detail: `spec.md`.
   `lab-data/README.md`. 8 videos have hand-checked sheets (incl. 40a, which older notes called
   unchecked). Professor's new samples are not in lab-data yet.
 
+- 2026-12-16: v9.5.0 build plan approved after the grill (`plans/00-v9.5.0-build-plan.md`).
+  Scorer and tests first. Engine = any OpenAI-compatible endpoint; bundled llama-server (b13360,
+  CUDA 13.5 + Vulkan fallback) replaces LM Studio as the default.
+- 2026-12-16: models chosen by research, not by re-running old ones: readers Qwen3.5-9B and
+  Qwen3-VL-8B, judge GLM-4.6V-Flash. Baseline = machine readings already in the validated sheets.
+- 2026-12-16: confidence = token probabilities (min/max/mean/spread per reading); flag cutoff
+  calibrated per model on the validated debug frames; digit confusion map, per-digit cutoffs once
+  a digit has >=10 errors. Judge kept, flagged rows only. Greedy, fixed seed, one slot.
+
 ## Open
 
 - Professor's machine is an older Apple Silicon Mac (stated 2026-12-15): cannot run the models, and
   cannot run a Windows exe. VT ARC is a possible host; see `inventory/arc.md` (no B300; free hosted
   OpenAI-compatible API with vision models exists). Delivery shape open.
-- Engine direction (proposed, not yet approved): replace LM Studio with llama.cpp `llama-server`;
-  the engine becomes "OpenAI-compatible URL + optional key + model names", so local and ARC
-  endpoints use the same code.
-- First increment (proposed): ground-truth scorer plus per-frame read cache. No tests or scorer
-  exist today.
-- Inference runtime and model choice are open (high priority, models have moved a lot), as are the increments.
-- Confidence from the model's own token probabilities (logprobs) instead of agree/disagree only (rule 3 amended 2026-12-15).
-  Proposed; works for local llama-server and OpenAI-style APIs, not for Anthropic's API.
 - Gradio stays for v9.5.0 (decided 2026-12-15); UI redesign is v10.

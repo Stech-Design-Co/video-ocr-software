@@ -38,3 +38,7 @@ handoff-transcript.json
 /lab-data/
 .claude/sessions/*
 !.claude/sessions/README.md
+
+# local runtime and model files (large, downloaded)
+/runtime/
+/models/
