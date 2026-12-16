@@ -1,6 +1,6 @@
-# Rules — Video OCR V11
+# Rules — Video OCR
 
-Stable framing for V11. This file rarely changes. **What to build lives in [spec.md](spec.md)** —
+Stable framing for this project. This file rarely changes. **What to build lives in [spec.md](spec.md)** —
 read that second, every session.
 
 ## What this project is
@@ -11,7 +11,7 @@ reading a thermometer during elastocaloric / tensile tests, but nothing is hard-
 temperature — reading format, valid range, and the reading prompt are per-run settings. Runs fully
 offline. **Accuracy and trustworthy output beat speed**; this is an offline batch tool.
 
-V11 is the current version. V9 is the last version that fully works end to end; its five modules are
+`v9.0.0` is the released version and the last that fully works end to end (`v9.5.0` is next); its five modules are
 copied into `../modules/` as the starting point and behavioural reference.
 See [lineage.md](lineage.md) for the whole version history.
 
@@ -20,7 +20,7 @@ See [lineage.md](lineage.md) for the whole version history.
 ```
 docs/
   rules.md                     # you are here: stable framing + hard rules
-  spec.md                      # LIVING SPEC — what V11 is building, in build order
+  spec.md                      # LIVING SPEC — what v9.5.0 is building, in build order
   changelog.md                 # dated record of what actually changed
   lineage.md                   # V1..V10 history, why V10 was skipped, what carries forward
   architecture.md              # the V9 core contract — API, schema, behaviour that must not regress

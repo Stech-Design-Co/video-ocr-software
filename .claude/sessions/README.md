@@ -15,7 +15,7 @@ should do first. It goes stale the moment the work moves on.
 Durable facts do not belong here — they belong in `docs/`, which is maintained rather than
 archived. If a handoff is teaching a future session something permanent, that thing is in the wrong
 file. The V9 and V10 handoffs are load-bearing precisely because nothing else recorded that
-material at the time; `docs/` exists so V11 does not repeat that.
+material at the time; `docs/` exists so v9.5.0 does not repeat that.
 
 Before writing a handoff, check whether the fact belongs in `docs/`, the outcome belongs in
 `docs/changelog.md`, or the reasoning belongs in `docs/decisions/`. What is left over is the handoff.

@@ -1,26 +1,26 @@
-# V11 — Living Spec
+# v9.5.0 — Living Spec
 
 **This file says what to build.** `CLAUDE.md` is stable framing; this is the part that moves. Edit
 here to drive the work. Do not invent scope beyond what is listed.
 
-Status: **awaiting kickoff.** The V11 angle has not been decided yet — the scaffold is in place and
+Status: **awaiting kickoff.** The v9.5.0 angle has not been decided yet — the scaffold is in place and
 the direction gets filled in below once it is settled.
 
 ---
 
 ## Goal
 
-*(TBD — one paragraph: what V11 is for, and how you would know it worked.)*
+*(TBD — one paragraph: what v9.5.0 is for, and how you would know it worked.)*
 
 ## Non-goals
 
-*(TBD — what V11 explicitly is not doing, so scope creep has something to bounce off.)*
+*(TBD — what v9.5.0 explicitly is not doing, so scope creep has something to bounce off.)*
 
 ## Starting point
 
 - `../modules/` holds the V9 core verbatim (`V9ConfigMod`, `V9BackendMod`,
   `V9InterfacingMod`, `V9ValidationMod`, `V9FrontendMod`). It is the last fully working build.
-- Whether V11 carries that core forward, rebuilds it, or replaces part of it is a **decision for the
+- Whether v9.5.0 carries that core forward, rebuilds it, or replaces part of it is a **decision for the
   kickoff**, not an assumption. Record the outcome in `decisions/`.
 - The behavioural contract that any carried-forward core must not regress is in
   [architecture.md](architecture.md).

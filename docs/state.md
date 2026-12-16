@@ -2,4 +2,4 @@
 
 What is decided and what is open. Read first.
 
-V11 detail: `spec.md`.
+v9.5.0 detail: `spec.md`.

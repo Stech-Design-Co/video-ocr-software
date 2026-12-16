@@ -46,7 +46,7 @@ The whole pipeline depends on it. It must be running with the local server on.
 Project root: the repo root (`VideoOCR-AI\`). No absolute paths are
 recorded here because this file is published.
 
-Sibling directories under the repo root (all read-only reference for V11):
+Sibling directories under the repo root (all read-only reference for v9.5.0):
 `archive\` and `lab-data\` (footage, results, outputs, debug frames).
 
 ## Git

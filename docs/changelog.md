@@ -1,4 +1,4 @@
-# V11 Changelog
+# Changelog
 
 What actually changed, newest first. Forward-looking scope lives in [spec.md](spec.md); this file is
 the record of things that are done. One entry per meaningful change, dated.

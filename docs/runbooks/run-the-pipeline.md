@@ -1,6 +1,6 @@
 # Runbook — run the pipeline on a real video
 
-For the V9 core as imported. Update this when V11 changes how it launches.
+For the V9 core as imported. Update this when v9.5.0 changes how it launches.
 
 ## Before you start
 
@@ -59,5 +59,5 @@ The Excel is saved by the pipeline itself — it does not depend on clicking the
 
 The output folder is named after the input file, so two runs of the same video overwrite each other.
 Past sessions worked around this by duplicating the video with a run-name prefix
-(`V9Test_G6-G7-VideoEdit.mp4`), which costs a gigabyte per run. If V11 does repeated runs, add an
+(`V9Test_G6-G7-VideoEdit.mp4`), which costs a gigabyte per run. If v9.5.0 does repeated runs, add an
 explicit run-name setting instead.

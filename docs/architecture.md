@@ -1,7 +1,7 @@
 # The V9 core — behavioural contract
 
-What the carried-forward pipeline actually does. If V11 keeps this core, **this is the behaviour
-that must not regress**; if V11 replaces part of it, this is the baseline any replacement is
+What the carried-forward pipeline actually does. If v9.5.0 keeps this core, **this is the behaviour
+that must not regress**; if v9.5.0 replaces part of it, this is the baseline any replacement is
 measured against. Source of truth is the code in `../modules/`; this file is the map, not a substitute for reading it.
 
 Five modules, ~1470 lines total, acyclic imports:

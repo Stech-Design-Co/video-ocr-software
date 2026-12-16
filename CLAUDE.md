@@ -8,7 +8,7 @@ An offline Python tool that reads digital numeric displays from video with a loc
 
 - `docs/state.md`: what is decided and what is open. Read it first.
 - `docs/queue.md`: what's next, in order.
-- `docs/spec.md`: living spec for the next version, `v9.5.0`. Older text in `docs/` still calls this work "V11".
+- `docs/spec.md`: living spec for the next version, `v9.5.0`.
 - `docs/rules.md`: hard rules and working agreements. `docs/architecture.md`: the V9 core contract.
 - `docs/cut-list.md`, `docs/risks.md`, `docs/lessons.md`, `docs/changelog.md`, `docs/lineage.md`.
 - `docs/inventory/`: environment and test-asset facts. `docs/decisions/`, `docs/runbooks/`, `docs/data/`.

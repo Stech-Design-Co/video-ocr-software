@@ -36,7 +36,7 @@ Five modules, a Gradio front-end, a vision-language model served by LM Studio. *
 version that runs end to end**, and its modules are the ones copied into
 `modules/`.
 
-What V9 established, and V11 inherits:
+What V9 established, and v9.5.0 inherits:
 
 - The four-module architecture: config, back-end (swappable engine), interfacing (orchestrator),
   validation — plus a thin front-end.
@@ -63,7 +63,7 @@ How far it got:
 - Two Claude-Design-generated UI skeletons under `ui-ux-dummy-styles/` (`liquid-glass-dummy-ui`,
   populated; `window-11-dummy-ui`, empty) and an empty `ui-ux-design-styles/` with a `test-harness`.
 
-**None of the five increments were built**, and the folder was renamed `V10_Skipped` (now `archive/v10-drafts`).
+**None of the five increments were built**, and the folder was renamed `V10_Skipped` (now `archive/v10-drafts`). It is now planned as `v10.0.0`.
 
 **Why (from the user, 2026-09-09):** V10 had become heavily UI-centric, and that was not what he
 wanted to spend effort on at the time. It was set aside rather than deleted, in case the front-end
@@ -71,20 +71,20 @@ work is worth returning to later. So `archive/v10-drafts/` is **parked, not reje
 was never tried and found wanting, it just was not the priority. Nothing in it is disqualified from
 being picked up again.
 
-The read-across for V11: a front-end-first version was the thing that stalled. Weigh accordingly.
+The read-across for v9.5.0: a front-end-first version was the thing that stalled. Weigh accordingly.
 
-Things V10 left behind that V11 can still use:
+Things V10 left behind that v9.5.0 can still use:
 
 - The Liquid Glass design system (CSS tokens, a glass language, an icon set, Cascadia Mono) as a
   **visual reference only** — never imported as app code.
 - The multi-job queue design (sequential processing, QUEUED/RUNNING/DONE badges, Cancel Job vs Stop
   Queue vs per-item removal), already thought through in detail.
 - The known-setup-tasks list: the V9→V10 rename left fragile full-package imports and stale `V9*`
-  docstrings. **Any rename in V11 will hit exactly the same two problems** — use bare imports from
+  docstrings. **Any rename in v9.5.0 will hit exactly the same two problems** — use bare imports from
   the start.
 
-## V11 — this version
+## v9.5.0 — next
 
-`docs/` (formerly `v11/`). Starts with the V9 modules copied verbatim into `modules/` and
+Starts with the V9 modules copied verbatim into `modules/` and
 this `docs/` folder. The angle is TBD; it gets recorded in `spec.md` and in
 `decisions/` once decided.

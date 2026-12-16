@@ -63,7 +63,7 @@ it, and the judge pass alone is over half. Anything that touches sampling or val
 comparison; anything that adds a model pass roughly doubles a run. The 8.3-minute reference video is
 about 500 frames, so budget ~3 hours with the judge on.
 
-This is the number to beat if V11 goes anywhere near performance, and the number to protect if it
+This is the number to beat if v9.5.0 goes anywhere near performance, and the number to protect if it
 does not.
 
 ## The V10 design system

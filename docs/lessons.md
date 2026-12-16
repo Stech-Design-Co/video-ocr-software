@@ -66,7 +66,7 @@ suspicious of read times far above the ~9 s/frame baseline.
 The V9 to V10 rename left behind (a) fragile full-package imports
 (`from ProjectLibrary.....V10.Modules.V10ConfigMod import ...`) that only resolve from the workspace
 root, and (b) module docstrings and comments still saying `V9`. V9 had already fixed the same import
-problem once. If V11 renames anything: **use bare imports from the first line**, and grep for the
+problem once. If v9.5.0 renames anything: **use bare imports from the first line**, and grep for the
 old version string before declaring the rename done.
 
 ## Cost asymmetry drives every design decision here
