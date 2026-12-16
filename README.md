@@ -1,6 +1,6 @@
 # On-Device Video OCR Software
 
-A pipeline that reads a digital numeric display (a thermometer, a scale, a multimeter, a counter — anything with a digital readout) from video footage using a local vision-language models, validates the readings, and exports one spreadsheet per video. Runs fully offline — no cloud calls, no API keys, no internet connection required at run time (though you'll probably need to be plugged into a wall).
+A pipeline that reads a digital numeric display (a thermometer, a scale, a multimeter, a counter — anything with a digital readout) from video footage using a local vision-language model, validates the readings, and exports one spreadsheet per video. Offline by default: the released version makes no cloud calls and needs no API key or internet connection at run time. v9.5.0 plans an optional OpenAI-compatible endpoint with an API key (not built yet).
 
 I've used this to get readings from a standard LCD display, like one from a FLIR thermal camera. I haven't tested this with a 7-segment display, so your mileage may vary.
 

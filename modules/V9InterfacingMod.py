@@ -27,8 +27,8 @@ from V9ConfigMod import Config, FilterParams
 from V9BackendMod import Engine, LMStudioEngine, ReadResult
 from V9ValidationMod import FrameValidation, validate
 
-# V9 project root = the Modules/ directory's parent. Output paths resolve against
-# this so results land in V9/Outputs/ regardless of where the script is launched.
+# Project root = the modules/ directory's parent (the repo root). Output paths resolve against
+# this so results land in Outputs/ at the repo root regardless of where the script is launched.
 _V9_ROOT = Path(__file__).resolve().parent.parent
 
 

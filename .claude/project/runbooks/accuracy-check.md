@@ -6,7 +6,7 @@ and does it flag the times it does not?
 ## Inputs
 
 - A completed run: `Outputs/<video_name>/<video_name>.xlsx`.
-- Ground truth: `VideoOCR-AI\lab-data\results\<video_name>\<video_name>_temperature_data.xlsx`, columns
+- Ground truth: `lab-data/results/<video_name>/<video_name>_temperature_data.xlsx`, columns
   `Confidence`, `Flag`, `Time(s)`, `Temp`, `Actual`, `Error`. **`Actual` is the human-verified
   value** — that is the column to compare against.
 
@@ -50,5 +50,5 @@ Pattern across several missed frames usually points at a sampling or filter sett
 
 ## Record it
 
-Write the result into `../changelog.md` with the run settings and the video name. An accuracy number
+Write the result into `../../../docs/changelog.md` with the run settings and the video name. An accuracy number
 without its settings is not a data point.

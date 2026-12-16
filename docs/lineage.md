@@ -2,11 +2,11 @@
 
 Every version in this project is a **complete, independent build**, not an incremental patch. Later
 versions are clean rebuilds and deliberately do not share code with earlier ones. All of them live
-side by side under `VideoOCR-AI/`.
+side by side under the repo root.
 
 ## The classic-OCR era — V1 to V6
 
-`VideoOCR-AI/archive/legacy-v1-to-v6/`, organized by execution target rather than by feature:
+`archive/legacy-v1-to-v6/`, organized by execution target rather than by feature:
 
 - `Non-Accelerated/` — V1, V2
 - `CPU-only/` — V1, V2 (V2 adds multiprocessing)
@@ -15,23 +15,23 @@ side by side under `VideoOCR-AI/`.
 
 All named `*extract_temp_from_video.py`. Single-script tools built around conventional OCR with
 heavy preprocessing. V6 Hybrid was the workhorse — most of the ground-truth spreadsheets under
-`VideoOCR-AI/lab-data/results/` were produced or checked with it.
+`lab-data/results/` were produced or checked with it.
 
 ## V7 — fine-tuning attempt
 
-`VideoOCR-AI/archive/v7/`: `prepare_training_data.py`, `train_v7_trocr.py`, a V7 Hybrid extractor, and
+`archive/v7/`: `prepare_training_data.py`, `train_v7_trocr.py`, a V7 Hybrid extractor, and
 a `V7DataTrainFinetune.7z` training bundle. The angle was fine-tuning **TrOCR** on lab frames.
 
 ## V8 — training-data prep
 
-`VideoOCR-AI/archive/v8/`: just `CLAUDE.md`, `HOW_TO_USE_PREP.md`, and `prepare_training_data.py`.
+`archive/v8/`: just `CLAUDE.md`, `HOW_TO_USE_PREP.md`, and `prepare_training_data.py`.
 Never became a pipeline.
 
 > **Standing rule since V9: do not read or copy V7/V8 code.** They are listed here for history only.
 
 ## V9 — the clean rebuild that works
 
-`VideoOCR-AI/v9/`. Built from scratch, from a spec, in a single Claude Code session series.
+`modules/` (tag `v9.0.0`). Built from scratch, from a spec, in a single Claude Code session series.
 Five modules, a Gradio front-end, a vision-language model served by LM Studio. **This is the last
 version that runs end to end**, and its modules are the ones copied into
 `modules/`.
@@ -46,11 +46,11 @@ What V9 established, and v9.5.0 inherits:
 - The output contract: `Outputs/<video_name>/{all_frames, flagged_frames, <video>.xlsx,
   settings.txt}`.
 
-Details of the contract are in [architecture.md](architecture.md).
+Details of the contract are in [architecture.md](../.claude/project/architecture.md).
 
 ## V10 — specced, scaffolded, skipped
 
-`VideoOCR-AI/archive/v10-drafts/`. The plan was a **front-end migration**: keep the V9 Python core,
+`archive/v10-drafts/`. The plan was a **front-end migration**: keep the V9 Python core,
 replace the single Gradio GUI with swappable vanilla-static web front-ends served by a local FastAPI
 bridge, add a multi-job queue, write a user manual last.
 
@@ -86,5 +86,5 @@ Things V10 left behind that v9.5.0 can still use:
 ## v9.5.0 — next
 
 Starts with the V9 modules copied verbatim into `modules/` and
-this `docs/` folder. The angle is TBD; it gets recorded in `spec.md` and in
-`decisions/` once decided.
+`.claude/project/`. The scope is in `.claude/project/spec.md` and the draft build plan in
+`.claude/project/plans/`.

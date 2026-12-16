@@ -16,14 +16,14 @@ For the V9 core as imported. Update this when v9.5.0 changes how it launches.
 ## Launch
 
 ```bash
-"/c/Program Files/Python313/python.exe" modules/V9FrontendMod.py
+python modules/V9FrontendMod.py
 ```
 
 Opens `http://127.0.0.1:7860`. The launching terminal must stay open for the life of the run. VS
 Code does not need to be open.
 
-Use the Python at `C:\Program Files\Python313` — that is the interpreter the dependencies are
-installed into.
+Use the Python 3.13 interpreter that has `requirements.txt` installed; a different Python on PATH
+will not have the dependencies.
 
 ## During the run
 

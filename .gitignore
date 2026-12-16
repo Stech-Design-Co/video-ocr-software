@@ -25,8 +25,6 @@ settings.txt
 __pycache__/
 *.pyc
 
-# old versions and design exports: local only (history is in tags)
-
 # session handoff transcripts
 handoff-transcript.json
 

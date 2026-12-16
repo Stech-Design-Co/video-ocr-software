@@ -1,0 +1,44 @@
+# State
+
+What is decided and what is open. Read first.
+
+v9.5.0 detail: `spec.md`.
+
+## Decided
+
+- 2026-12-15: v9.5.0 scope = harden V9, make LM Studio optional, ship one double-click portable build.
+  No Rust rewrite, no new front end, no Hugging Face model manager; an optional endpoint URL + API key is allowed (see below). See `spec.md`.
+
+- 2026-12-15: hosted model endpoints are allowed (user's choice per run). An API key is just
+  endpoint auth: cloud (Anthropic, OpenRouter), ARC on campus, or a self-hosted box. Sending
+  frames to Claude during development is fine; the professor knows.
+- 2026-12-15: LM Studio stays usable as one endpoint among others (handy for trying models).
+  The app lists the endpoint's models and tests the endpoint before a run.
+- 2026-12-15: professor's samples have no ground truth. Accuracy on them is judged by
+  per-reading confidence, judge agreement and the shape of the plotted series.
+- 2026-12-15: reader and judge must come from different model lineages.
+- 2026-12-15: "quality control" also means code/UI testing, not only accuracy.
+- 2026-12-15: working record lives in `.claude/project/` (agent-facing); root `docs/` holds only human-facing docs (usage, changelog, lineage).
+- 2026-12-15: dev machine has an NVIDIA driver supporting CUDA 13.5; no CUDA toolkit (not needed
+  for llama.cpp release builds, which ship the runtime).
+
+- 2026-12-15: dropped the "never read V7/V8 code" rule; archive/ stays local and is not pushed.
+- 2026-12-15: lab-data may be reorganized (moves/renames with a count + checksum check); deletes
+  still need the user's OK, since lab-data is git-ignored and has no git backup.
+
+## Open
+
+- Professor's machine is an older Apple Silicon Mac (stated 2026-12-15): cannot run the models, and
+  cannot run a Windows exe. VT ARC is a possible host; see `inventory/arc.md` (no B300; free hosted
+  OpenAI-compatible API with vision models exists). Delivery shape open.
+- Engine direction (proposed, not yet approved): replace LM Studio with llama.cpp `llama-server`;
+  the engine becomes "OpenAI-compatible URL + optional key + model names", so local and ARC
+  endpoints use the same code.
+- First increment (proposed): ground-truth scorer plus per-frame read cache. No tests or scorer
+  exist today.
+- Inference runtime and model choice are open (high priority, models have moved a lot), as are the increments.
+- Module names drop the `V9` prefix now that versions are git tags (agreed in principle; names
+  pending the rename step).
+- Confidence from the model's own token probabilities (logprobs) instead of agree/disagree only (rule 3 amended 2026-12-15).
+  Proposed; works for local llama-server and OpenAI-style APIs, not for Anthropic's API.
+- Gradio stays for v9.5.0 (decided 2026-12-15); UI redesign is v10.

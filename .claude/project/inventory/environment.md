@@ -5,15 +5,15 @@ true when written, not a guarantee.
 
 ## Machine
 
-- Windows 11 Home (10.0.26200).
+- Windows 11 Home (build 10.0.26200 when written; re-check).
 - **RTX 5070 Ti Laptop GPU, 12 GB, CUDA 13 (Blackwell)** — the dedicated GPU.
 - **Intel iGPU also present.** LM Studio silently picking the iGPU is a recurring, expensive
   mistake; that is why `check_gpu()` exists. Confirm the dGPU before any timed run.
 
 ## Python
 
-- Python 3.13 at `C:\Program Files\Python313`. **The dependencies live in that interpreter** — a
-  different Python on PATH will not have them.
+- Python 3.13. **The dependencies live in that interpreter** (the one with `requirements.txt` installed) —
+  a different Python on PATH will not have them.
 - Present: `requests`, `cv2` (opencv-python), `numpy`, `PIL` (pillow), `openpyxl`, `httpx`,
   `gradio`.
 - V9's `requirements.txt`: `opencv-python`, `numpy`, `pillow`, `openpyxl`, `gradio`, `requests`.
@@ -43,15 +43,15 @@ The whole pipeline depends on it. It must be running with the local server on.
 
 ## Paths
 
-Project root: the repo root (`VideoOCR-AI\`). No absolute paths are
+Project root: the repo root. No absolute paths are
 recorded here because this file is published.
 
 Sibling directories under the repo root (all read-only reference for v9.5.0):
-`archive\` and `lab-data\` (footage, results, outputs, debug frames).
+`archive/` and `lab-data/` (footage, results, outputs, debug frames).
 
 ## Git
 
-The repo is rooted at `VideoOCR-AI/`. `docs/changelog.md` and `.claude/sessions/` still record history.
+The repo root is the git root. `docs/changelog.md` and `.claude/sessions/` still record history.
 
 ## Known editor quirk
 

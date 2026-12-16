@@ -26,7 +26,7 @@ switch it on the theory that higher contrast must be easier to read.
 MiniCPM-V 4.5's language backbone is Qwen3 — the same lineage as the Qwen3-VL reader. So it is not a
 fully independent judge at the language level. The vision encoders do differ (MiniCPM uses a
 SigLIP-based front end), and for digit OCR the vision front end dominates, so failure modes stay
-largely uncorrelated. The user accepted this knowingly and will swap the judge if agreement ever
+largely uncorrelated. The project owner accepted this knowingly and will swap the judge if agreement ever
 looks suspiciously high.
 
 **The tell to watch for:** near-100% agreement on a hard video means the judge is confirming rather
@@ -44,7 +44,7 @@ huge.
 
 Known remaining edge: on a tiny sample that is flat except for one spike, the spike inflates the
 global MAD enough to pull its own z just under the cutoff. The range check and the judge back it up.
-The user has explicitly said **not to over-invest in the temporal check** — it is a cheap backstop,
+The project owner has explicitly said **not to over-invest in the temporal check** — it is a cheap backstop,
 not the primary defence.
 
 ## LM Studio will serve you a different model without saying so
@@ -72,14 +72,5 @@ old version string before declaring the rename done.
 ## Cost asymmetry drives every design decision here
 
 Sampling and validation are effectively free; model passes are essentially the entire runtime (see
-[assets.md](assets.md) — 93% of a real run). A cheap deterministic check that catches even a few
+[assets.md](inventory/assets.md) — 93% of a real run). A cheap deterministic check that catches even a few
 errors is always worth adding. A second model pass roughly doubles the run and needs to earn it.
-
-## User-preference notes
-
-- Plain-text questions, asked inline and one at a time. The AskUserQuestion popup was rejected
-  twice.
-- Expect to be grilled (`/grill-me`) before a plan is approved. Plans go through plan mode.
-- No installs without explicit per-install approval.
-- `/caveman` gets invoked for whole sessions sometimes — terse output, full technical accuracy. It
-  is session-scoped, not a standing preference.

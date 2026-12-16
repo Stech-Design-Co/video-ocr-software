@@ -1,6 +1,6 @@
 # Video OCR — V9
 
-Reads a digital numeric display from video footage using a local vision-language model, validates the readings, and exports one spreadsheet per video. Runs entirely on-device, offline, through [LM Studio](https://lmstudio.ai/) — no cloud calls, no API keys.
+Reads a digital numeric display from video footage using a local vision-language model, validates the readings, and exports one spreadsheet per video. Runs on-device and offline by default, through [LM Studio](https://lmstudio.ai/). (v9.5.0 plans an optional OpenAI-compatible endpoint with an API key; it is not built yet, and this guide covers the version at this tag.)
 
 It was built to read a thermometer display during tensile tests, but nothing about the pipeline is hard-wired to temperature: the expected reading format, valid value range, and the model's reading prompt are all configurable, so the same tool can read any digital numeric display (a scale, a multimeter, a counter, etc.).
 

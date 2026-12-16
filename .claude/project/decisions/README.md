@@ -35,7 +35,7 @@ What this costs, what it forecloses, what has to be true for it to keep making s
 
 ## Inherited decisions
 
-These were made before v9.5.0 and still hold. They live in `docs/` rather than here, but they
+These were made before v9.5.0 and still hold. They live in `.claude/project/` files rather than here, but they
 are decisions and can be superseded by a file in this folder:
 
 - **Greyscale over binarized filtering** — a cleaner image read *worse*. See `../lessons.md`.
