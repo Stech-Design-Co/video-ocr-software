@@ -12,7 +12,7 @@ Status: **kickoff in progress.** Scope set 2026-12-15; increments drafted in the
 Make V9 reliable and hand-off-able. Four parts, in priority order:
 
 1. **Harden V9.** Readings as reliable, consistent and accurate as we can get them, measured
-   against the ground truth in `lab-data/results/`. Includes re-evaluating the reader and judge
+   against the ground truth in `lab-data/validated/`. Includes re-evaluating the reader and judge
    models against what is current now.
 2. **LM Studio no longer required.** The tool serves its own models; LM Studio stays usable as one
    OpenAI-compatible endpoint among others.

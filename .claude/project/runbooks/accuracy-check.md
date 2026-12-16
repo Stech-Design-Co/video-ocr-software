@@ -6,12 +6,12 @@ and does it flag the times it does not?
 ## Inputs
 
 - A completed run: `Outputs/<video_name>/<video_name>.xlsx`.
-- Ground truth: `lab-data/results/<video_name>/<video_name>_temperature_data.xlsx`, columns
-  `Confidence`, `Flag`, `Time(s)`, `Temp`, `Actual`, `Error`. **`Actual` is the human-verified
-  value** — that is the column to compare against.
+- Ground truth: `lab-data/validated/<video>/<video>.validated-vN.xlsx`. **`Actual` is the
+  human-verified value** — that is the column to compare against. Header row and column order vary
+  between sheets; find columns by name.
 
-Hand-checked ground truth exists for `G6-G7-VideoEdit` and `G3-G2-C21-C28-VideoEdit`. The
-`40a-5-20-20` file is V6-Hybrid output, not hand-checked — do not treat it as truth.
+Hand-checked sheets exist for every video under `lab-data/validated/` (8 videos; see
+`lab-data/README.md`).
 
 ## Join and compare
 

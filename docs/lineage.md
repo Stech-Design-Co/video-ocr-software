@@ -15,7 +15,7 @@ side by side under the repo root.
 
 All named `*extract_temp_from_video.py`. Single-script tools built around conventional OCR with
 heavy preprocessing. V6 Hybrid was the workhorse — most of the ground-truth spreadsheets under
-`lab-data/results/` were produced or checked with it.
+`lab-data/validated/` were produced or checked with it.
 
 ## V7 — fine-tuning attempt
 

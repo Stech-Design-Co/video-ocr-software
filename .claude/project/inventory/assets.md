@@ -3,49 +3,53 @@
 Test footage, ground truth, and the numbers a change gets measured against. All paths are relative
 to the repo root.
 
+Lab data is organized by validation status; `lab-data/README.md` (local) is the full map.
+`validated/<video>/` holds the video, its hand-checked sheet `<video>.validated-vN.xlsx` and
+`past-runs/`; `unvalidated/<video>/` the same without a checked sheet; `raw/` the original footage.
+
 ## Test videos
 
-`lab-data/video-resources/edited/composite-training-resources/` — pre-cropped to the display, ready to feed
-the pipeline:
+Composites, pre-cropped to the display, ready to feed the pipeline (`lab-data/validated/<name>/`):
 
 | File | Size | Notes |
 |---|---|---|
 | `G6-G7-VideoEdit.mp4` | 1.04 GB | **The reference video.** 30fps, ~8.3 min, 1920x1080. Ground truth available. |
 | `G3-G2-C21-C28-VideoEdit.mp4` | 317 MB | ~3.4 min at 1 sample/s (204 frames). Ground truth available. |
-| `40a-5-20-20-VideoEdit.mp4` | 592 MB | Ground truth is V6-Hybrid output, not hand-checked. |
+| `40a-5-20-20-VideoEdit.mp4` | 592 MB | Hand-checked (its Actual column corrects some readings; an older note said otherwise). |
 
-Duplicates with run-name prefixes (`V9Test_`, `V9Val_`, `V9LaplacianTest_`, `V10Init_`) are copies
-of the same footage — the V9 pipeline names its output folder after the input file, so renaming the
-input was how past runs were kept apart. Worth replacing with an explicit run-name setting rather
-than duplicating gigabyte files.
+Copies with run-name prefixes (`V9Test_`, `V9Val_`, `V9LaplacianTest_`, `V10Init_`) were
+byte-identical duplicates (moved to `lab-data/_duplicates/`). V9 names its output folder after the
+input file, so renaming the input was how past runs were kept apart. Replace with an explicit
+run-name setting.
 
-`lab-data/video-resources/edited/real-test-samples/` — `IMG_7448.mp4`, `IMG_7449.mp4`, `IMG_7471.mp4`. Real
-test footage, not composites. Raw `.MOV` originals in `lab-data/video-resources/real-test-samples/` and
-`lab-data/video-resources/raw-mov/` (Elastocaloric IR, Elastocaloric POE, iPhone).
+Real test footage (iPhone), each folder with `.mp4` (edited) and `.MOV` (original):
+`validated/IMG_7448`, `validated/IMG_7449`, `unvalidated/IMG_7471`. Trials 1-3
+(`IR 2.5 phr e=50a`, `NR 2.5 phr e=40 Lg=5c`, `IR 2.5 phr e=40 Lg=5`) are in `validated/`. Raw
+footage and the lab's own temperature logs: `lab-data/raw/elastocaloric-ir/`, `raw/elastocaloric-poe/`.
 
 ## Ground truth
 
-`lab-data/results/<video_name>/<video_name>_temperature_data.xlsx`. Columns: `Confidence`, `Flag`, `Time(s)`,
-`Temp`, `Actual`, `Error` — so both the machine reading and the human-verified value are present.
+`lab-data/validated/<video>/<video>.validated-vN.xlsx`. Columns include `Time (s)`, the machine
+`Temp`, `Actual` and `Error` — so both the machine reading and the human-verified value are present.
+Header row and column order vary between sheets; find columns by name.
 
-Hand-checked ground truth exists for `G6-G7-VideoEdit` and `G3-G2-C21-C28-VideoEdit`. The real
+Hand-checked sheets exist for 8 videos (see `lab-data/README.md`). For `IMG_7448` and `IMG_7449`
+the v6 and v7 sheets' `Actual` columns agree. The real
 readings drift slowly, which is exactly the pattern the temporal check has to tolerate without
 flagging. (Actual values are lab data and are kept out of this repo.)
 
-`lab-data/results/` also holds V6-Hybrid-era outputs (`IMG_7448_T1`, `IMG_7448_T2`, `IMG_7449`,
-`IMG_7471_T1`, `IMG_7471_T2`, `V6Hybrid3TrialResults.xlsx`) — useful for comparing the classic-OCR
-era against the VLM era.
+Older-era runs (V1-V7) live in each video's `past-runs/` — useful for comparing the classic-OCR
+era against the VLM era. `validated/_summary/V6Hybrid3TrialResults.xlsx` compares the three trials.
 
 ## Prior V9 runs
 
-`lab-data/outputs/` — four completed runs, each with `all_frames/`, `flagged_frames/`, the Excel, and
-`settings.txt`: `40a-5-20-20-VideoEdit`, `G3-G2-C21-C28-VideoEdit`, `V9Test_G6-G7-VideoEdit`,
-`V9Val_G3-G2-C21-C28-VideoEdit`. Read these before running anything expensive — a question about
+`lab-data/validated/<video>/past-runs/v9-*` — four completed runs, each with `all_frames/`,
+`flagged_frames/`, the Excel, and `settings.txt` (40a, G3-G2-C21-C28 twice, G6-G7). Read these before running anything expensive — a question about
 past behaviour is often already answered on disk.
 
 ## Performance baseline
 
-From `lab-data/outputs/G3-G2-C21-C28-VideoEdit/settings.txt`, a real run on 2026-06-10 — laplacian
+From `lab-data/validated/G3-G2-C21-C28-VideoEdit/past-runs/v9-run/settings.txt`, a real run on 2026-06-10 — laplacian
 sampling, greyscale filter, format + temporal checks, judge on:
 
 ```

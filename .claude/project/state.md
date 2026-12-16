@@ -27,6 +27,10 @@ v9.5.0 detail: `spec.md`.
   still need the user's OK, since lab-data is git-ignored and has no git backup.
 - 2026-12-15: modules renamed (versions are git tags): `config.py`, `engine.py`,
   `validation.py`, `pipeline.py`, `app.py`. Launch: `python modules/app.py`.
+- 2026-12-15: lab-data reorganized by validation status (`validated/`, `unvalidated/`, `raw/`,
+  `_duplicates/`); every file checksum-verified, undo list in `lab-data/_reorg/`. Map:
+  `lab-data/README.md`. 8 videos have hand-checked sheets (incl. 40a, which older notes called
+  unchecked). Professor's new samples are not in lab-data yet.
 
 ## Open
 
