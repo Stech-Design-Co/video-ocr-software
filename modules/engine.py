@@ -1,8 +1,8 @@
-"""V9BackendMod - swappable OCR engine(s) behind a common interface.
+"""engine - swappable OCR engine(s) behind a common interface.
 
 Reads one image, returns a normalized ReadResult. The interfacing and
 validation modules never depend on which engine produced a result
-(HARD RULE #7). The V9 engine talks to LM Studio's local
+(HARD RULE #7). The engine talks to LM Studio's local
 OpenAI-compatible API over plain HTTP (requests).
 """
 from __future__ import annotations

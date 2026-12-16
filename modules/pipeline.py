@@ -1,4 +1,4 @@
-"""V9InterfacingMod - orchestration: video intake, frame sampling, filtering,
+"""pipeline - orchestration: video intake, frame sampling, filtering,
 per-frame reading, validation, and Excel output. The back-end is called per
 frame; the validation post-pass runs after all frames are read. This module
 owns no model logic itself - it composes the back-end and validation behind
@@ -6,7 +6,7 @@ their interfaces (HARD RULE #7).
 
 The selected filter is applied at SAMPLE time: the image written to all_frames/
 is exactly what the model reads, so every filter is auditable on disk. All
-results for a video live under Outputs/<video_name>/ (resolved against the V9
+results for a video live under Outputs/<video_name>/ (resolved against the
 project root, so the location does not depend on the launch directory).
 """
 from __future__ import annotations
@@ -23,19 +23,19 @@ import cv2
 import numpy as np
 from openpyxl import Workbook
 
-from V9ConfigMod import Config, FilterParams
-from V9BackendMod import Engine, LMStudioEngine, ReadResult
-from V9ValidationMod import FrameValidation, validate
+from config import Config, FilterParams
+from engine import Engine, LMStudioEngine, ReadResult
+from validation import FrameValidation, validate
 
 # Project root = the modules/ directory's parent (the repo root). Output paths resolve against
 # this so results land in Outputs/ at the repo root regardless of where the script is launched.
-_V9_ROOT = Path(__file__).resolve().parent.parent
+_ROOT = Path(__file__).resolve().parent.parent
 
 
 def _outputs_root(cfg: Config) -> Path:
-    """Resolve the configured output root against the V9 project root."""
+    """Resolve the configured output root against the project root."""
     root = Path(cfg.outputs_dir)
-    return root if root.is_absolute() else _V9_ROOT / root
+    return root if root.is_absolute() else _ROOT / root
 
 
 def _fmt_hms(seconds: float) -> str:
@@ -409,7 +409,7 @@ def _write_settings_header(path: Path, video_path: Path, cfg: Config) -> None:
     """Write the settings used for this run; timing lines are appended later."""
     v = cfg.validation
     lines = [
-        "Video OCR Software V9 - run settings",
+        "Video OCR Software - run settings",
         f"video: {video_path.name}",
         f"timestamp: {datetime.now().isoformat(timespec='seconds')}",
         "",

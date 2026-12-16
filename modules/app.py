@@ -1,4 +1,4 @@
-"""V9FrontendMod - thin Gradio GUI over the interfacing module.
+"""app - thin Gradio GUI over the interfacing module.
 
 Collects a video and settings, hands off to process_video, shows progress, and
 offers the Excel download. Contains NO processing logic of its own (HARD RULE
@@ -25,8 +25,8 @@ import time
 
 import gradio as gr
 
-from V9ConfigMod import Config
-from V9InterfacingMod import process_video, finalize_partial, check_gpu, Cancelled, _fmt_hms
+from config import Config
+from pipeline import process_video, finalize_partial, check_gpu, Cancelled, _fmt_hms
 
 # Module-level coordination (single local user, one run at a time).
 _SWAP = threading.Event()        # manual judge-swap gate
@@ -243,8 +243,8 @@ def _check_gpu(*settings):
 
 def build_ui() -> gr.Blocks:
     cfg0 = Config()
-    with gr.Blocks(title="Video OCR V9") as demo:  # browser tab title
-        gr.Markdown("# Video OCR Software V9")
+    with gr.Blocks(title="Video OCR") as demo:  # browser tab title
+        gr.Markdown("# Video OCR Software")
         with gr.Row():
             with gr.Column():
                 video = gr.File(label="Input video",
@@ -359,7 +359,7 @@ if __name__ == "__main__":
     # don't launch a second one (which would crash with "port in use") and don't
     # pop a browser. Otherwise start the server and open the default browser.
     if _port_in_use(_HOST, _PORT):
-        print(f"Video OCR V9 already running at {url} - reusing it (not launching a second server).")
+        print(f"Video OCR already running at {url} - reusing it (not launching a second server).")
     else:
-        print(f"Starting Video OCR V9 at {url}")
+        print(f"Starting Video OCR at {url}")
         build_ui().launch(server_name=_HOST, server_port=_PORT, inbrowser=True)

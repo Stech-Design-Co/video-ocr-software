@@ -7,15 +7,15 @@ measured against. Source of truth is the code in `../../modules/`; this file is 
 Five modules, ~1470 lines total, acyclic imports:
 
 ```
-V9ConfigMod       102 lines   typed defaults only, no I/O
-V9BackendMod      171 lines   ReadResult, Engine protocol, LMStudioEngine
-V9ValidationMod   223 lines   normalize(), FrameValidation, checks, judge comparison
-V9InterfacingMod  612 lines   orchestrator: intake, sample, filter, read, validate, Excel
-V9FrontendMod     365 lines   Gradio UI — thin, no pipeline logic
+config.py       102 lines   typed defaults only, no I/O
+engine.py       171 lines   ReadResult, Engine protocol, LMStudioEngine
+validation.py   223 lines   normalize(), FrameValidation, checks, judge comparison
+pipeline.py     612 lines   orchestrator: intake, sample, filter, read, validate, Excel
+app.py          365 lines   Gradio UI — thin, no pipeline logic
 ```
 
-Import direction: `Frontend → Interfacing → {Backend, Validation} → Config`. Imports are **bare**
-(`from V9ConfigMod import Config`), so a launch works from any directory.
+Import direction: `app → pipeline → {engine, validation} → config`. Imports are **bare**
+(`from config import Config`), so a launch works from any directory.
 
 ## Back-end
 

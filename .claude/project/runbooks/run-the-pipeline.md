@@ -10,13 +10,13 @@ For the V9 core as imported. Update this when v9.5.0 changes how it launches.
    passes on its own.
 2. **The video is already cropped and trimmed** to the display. There is no in-app cropping.
 3. **Confirm the dGPU.** Use the front-end's Check GPU button, or call
-   `V9InterfacingMod.check_gpu(cfg)`. An accidental iGPU run works but is many times slower.
+   `pipeline.check_gpu(cfg)`. An accidental iGPU run works but is many times slower.
 4. **Port 7860 is free**, or accept that the front-end will reuse whatever is already there.
 
 ## Launch
 
 ```bash
-python modules/V9FrontendMod.py
+python modules/app.py
 ```
 
 Opens `http://127.0.0.1:7860`. The launching terminal must stay open for the life of the run. VS

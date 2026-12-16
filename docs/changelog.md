@@ -5,6 +5,13 @@ the record of things that are done. One entry per meaningful change, dated.
 
 ---
 
+## 2026-12-15 — Modules renamed
+
+- `V9ConfigMod.py` → `config.py`, `V9BackendMod.py` → `engine.py`, `V9ValidationMod.py` →
+  `validation.py`, `V9InterfacingMod.py` → `pipeline.py`, `V9FrontendMod.py` → `app.py`.
+  Versions are git tags now, so names carry no version. Launch with `python modules/app.py`.
+- "V9" dropped from the UI title, console messages and the `settings.txt` header. No behaviour change.
+
 ## 2026-12-15 — Repo reorganised: working record moved, de-identified, wording fixed
 
 - Layout: Claude's working record moved from `docs/` to `.claude/project/` (state, queue, spec, rules,

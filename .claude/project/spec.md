@@ -35,8 +35,8 @@ end on a machine that never had the dev setup.
 
 ## Starting point
 
-- `../../modules/` holds the V9 core verbatim (`V9ConfigMod`, `V9BackendMod`,
-  `V9InterfacingMod`, `V9ValidationMod`, `V9FrontendMod`). It is the last fully working build.
+- `../../modules/` holds the V9 core verbatim (`config`, `engine`,
+  `pipeline`, `validation`, `app`). It is the last fully working build.
 - Whether v9.5.0 carries that core forward, rebuilds it, or replaces part of it is a **decision for the
   kickoff**, not an assumption. Record the outcome in `decisions/`.
 - The behavioural contract that any carried-forward core must not regress is in

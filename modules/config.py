@@ -1,4 +1,4 @@
-"""V9ConfigMod - explicit settings and defaults for the V9 OCR pipeline.
+"""config - explicit settings and defaults for the OCR pipeline.
 
 Pure configuration: typed defaults only. No I/O, no processing logic.
 The front-end overrides these values; every other module reads them.
@@ -95,7 +95,7 @@ class Config:
     validation: ValidationConfig = field(default_factory=ValidationConfig)
 
     # --- paths ---
-    # Single output root. Relative names are resolved against the V9 project
+    # Single output root. Relative names are resolved against the project
     # root by the interfacing module (see _outputs_root), so the location does
     # not depend on the launch directory. Per-video results live in
     # outputs_dir/<video_name>/.

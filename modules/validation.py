@@ -1,4 +1,4 @@
-"""V9ValidationMod - reading normalization and the toggleable validation post-pass.
+"""validation - reading normalization and the toggleable validation post-pass.
 
 `normalize()` is the always-on parser: it turns raw model output into a value
 matching the configured mask and runs for every reading, so the Excel
@@ -17,8 +17,8 @@ import re
 import statistics
 from dataclasses import dataclass, field
 
-from V9ConfigMod import Config
-from V9BackendMod import ReadResult
+from config import Config
+from engine import ReadResult
 
 
 def _parse_mask(mask: str) -> tuple[int, int]:

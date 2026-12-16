@@ -25,6 +25,8 @@ v9.5.0 detail: `spec.md`.
 - 2026-12-15: dropped the "never read V7/V8 code" rule; archive/ stays local and is not pushed.
 - 2026-12-15: lab-data may be reorganized (moves/renames with a count + checksum check); deletes
   still need the user's OK, since lab-data is git-ignored and has no git backup.
+- 2026-12-15: modules renamed (versions are git tags): `config.py`, `engine.py`,
+  `validation.py`, `pipeline.py`, `app.py`. Launch: `python modules/app.py`.
 
 ## Open
 
@@ -37,8 +39,6 @@ v9.5.0 detail: `spec.md`.
 - First increment (proposed): ground-truth scorer plus per-frame read cache. No tests or scorer
   exist today.
 - Inference runtime and model choice are open (high priority, models have moved a lot), as are the increments.
-- Module names drop the `V9` prefix now that versions are git tags (agreed in principle; names
-  pending the rename step).
 - Confidence from the model's own token probabilities (logprobs) instead of agree/disagree only (rule 3 amended 2026-12-15).
   Proposed; works for local llama-server and OpenAI-style APIs, not for Anthropic's API.
 - Gradio stays for v9.5.0 (decided 2026-12-15); UI redesign is v10.

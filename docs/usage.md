@@ -49,7 +49,7 @@ The aforementioned task was to go through videos second-by-second and record the
    (or manually: `pip install opencv-python numpy pillow openpyxl gradio requests`)
 3. Launch the app:
    ```bash
-   python modules/V9FrontendMod.py
+   python modules/app.py
    ```
    This opens a browser tab at `http://127.0.0.1:7860` with the UI (if something is already running on that port, it reuses it instead of erroring).
 
@@ -64,7 +64,7 @@ The aforementioned task was to go through videos second-by-second and record the
 
 ## Configuration reference
 
-All settings are explicit — nothing is inferred from the video or filename. Front-end fields map directly to these defaults (`modules/V9ConfigMod.py`):
+All settings are explicit — nothing is inferred from the video or filename. Front-end fields map directly to these defaults (`modules/config.py`):
 
 | Setting | Default | Notes |
 |---|---|---|
@@ -127,11 +127,11 @@ These are non-negotiable in this codebase, not just defaults you can turn off:
 
 ```
 modules/
-  V9BackendMod.py         # LM Studio adapter — reads one image, returns a normalized result
-  V9InterfacingMod.py     # orchestrator: video intake, sampling, filtering, output
-  V9ValidationMod.py      # deterministic checks + AI judge
-  V9FrontendMod.py        # Gradio UI
-  V9ConfigMod.py          # explicit settings / defaults
+  engine.py       # LM Studio adapter — reads one image, returns a normalized result
+  pipeline.py     # orchestrator: video intake, sampling, filtering, output
+  validation.py   # deterministic checks + AI judge
+  app.py          # Gradio UI
+  config.py       # explicit settings / defaults
 Outputs/                  # created per run, one subfolder per video (git-ignored)
 requirements.txt
 docs/usage.md             # this file
