@@ -3,13 +3,13 @@
 Test footage, ground truth, and the numbers a change gets measured against. All paths are relative
 to the repo root.
 
-Lab data is organized by validation status; `lab-data/README.md` (local) is the full map.
+Lab data is organized by validation status; `lab-data-archive/README.md` (local) is the full map.
 `validated/<video>/` holds the video, its hand-checked sheet `<video>.validated-vN.xlsx` and
 `past-runs/`; `unvalidated/<video>/` the same without a checked sheet; `raw/` the original footage.
 
 ## Test videos
 
-Composites, pre-cropped to the display, ready to feed the pipeline (`lab-data/validated/<name>/`):
+Composites, pre-cropped to the display, ready to feed the pipeline (`lab-data-archive/validated/<name>/`):
 
 | File | Size | Notes |
 |---|---|---|
@@ -18,22 +18,22 @@ Composites, pre-cropped to the display, ready to feed the pipeline (`lab-data/va
 | `40a-5-20-20-VideoEdit.mp4` | 592 MB | Hand-checked (its Actual column corrects some readings; an older note said otherwise). |
 
 Copies with run-name prefixes (`V9Test_`, `V9Val_`, `V9LaplacianTest_`, `V10Init_`) were
-byte-identical duplicates (moved to `lab-data/_duplicates/`). V9 names its output folder after the
+byte-identical duplicates (moved to `lab-data-archive/_duplicates/`). V9 names its output folder after the
 input file, so renaming the input was how past runs were kept apart. Replace with an explicit
 run-name setting.
 
 Real test footage (iPhone), each folder with `.mp4` (edited) and `.MOV` (original):
 `validated/IMG_7448`, `validated/IMG_7449`, `unvalidated/IMG_7471`. Trials 1-3
 (`IR 2.5 phr e=50a`, `NR 2.5 phr e=40 Lg=5c`, `IR 2.5 phr e=40 Lg=5`) are in `validated/`. Raw
-footage and the lab's own temperature logs: `lab-data/raw/elastocaloric-ir/`, `raw/elastocaloric-poe/`.
+footage and the lab's own temperature logs: `lab-data-archive/raw/elastocaloric-ir/`, `raw/elastocaloric-poe/`.
 
 ## Ground truth
 
-`lab-data/validated/<video>/<video>.validated-vN.xlsx`. Columns include `Time (s)`, the machine
+`lab-data-archive/validated/<video>/<video>.validated-vN.xlsx`. Columns include `Time (s)`, the machine
 `Temp`, `Actual` and `Error` — so both the machine reading and the human-verified value are present.
 Header row and column order vary between sheets; find columns by name.
 
-Hand-checked sheets exist for 8 videos (see `lab-data/README.md`). For `IMG_7448` and `IMG_7449`
+Hand-checked sheets exist for 8 videos (see `lab-data-archive/README.md`). For `IMG_7448` and `IMG_7449`
 the v6 and v7 sheets' `Actual` columns agree. The real
 readings drift slowly, which is exactly the pattern the temporal check has to tolerate without
 flagging. (Actual values are lab data and are kept out of this repo.)
@@ -43,13 +43,13 @@ era against the VLM era. `validated/_summary/V6Hybrid3TrialResults.xlsx` compare
 
 ## Prior V9 runs
 
-`lab-data/validated/<video>/past-runs/v9-*` — four completed runs, each with `all_frames/`,
+`lab-data-archive/validated/<video>/past-runs/v9-*` — four completed runs, each with `all_frames/`,
 `flagged_frames/`, the Excel, and `settings.txt` (40a, G3-G2-C21-C28 twice, G6-G7). Read these before running anything expensive — a question about
 past behaviour is often already answered on disk.
 
 ## Performance baseline
 
-From `lab-data/validated/G3-G2-C21-C28-VideoEdit/past-runs/v9-run/settings.txt`, a real run on 2026-06-10 — laplacian
+From `lab-data-archive/validated/G3-G2-C21-C28-VideoEdit/past-runs/v9-run/settings.txt`, a real run on 2026-06-10 — laplacian
 sampling, greyscale filter, format + temporal checks, judge on:
 
 ```

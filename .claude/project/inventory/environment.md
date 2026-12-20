@@ -47,7 +47,7 @@ Project root: the repo root. No absolute paths are
 recorded here because this file is published.
 
 Sibling directories under the repo root (all read-only reference for v9.5.0):
-`archive/` and `lab-data/` (footage, results, outputs, debug frames).
+`archive/`, `lab-data/` and `lab-data-archive/` (footage, results, outputs, debug frames).
 
 ## Git
 

@@ -6,12 +6,12 @@ and does it flag the times it does not?
 ## Inputs
 
 - A completed run: `Outputs/<video_name>/<video_name>.xlsx`.
-- Ground truth: `lab-data/validated/<video>/<video>.validated-vN.xlsx`. **`Actual` is the
+- Ground truth: `lab-data-archive/validated/<video>/<video>.validated-vN.xlsx`. **`Actual` is the
   human-verified value** — that is the column to compare against. Header row and column order vary
   between sheets; find columns by name.
 
-Hand-checked sheets exist for every video under `lab-data/validated/` (8 videos; see
-`lab-data/README.md`).
+Hand-checked sheets exist for every video under `lab-data-archive/validated/` (8 videos; see
+`lab-data-archive/README.md`).
 
 ## Join and compare
 

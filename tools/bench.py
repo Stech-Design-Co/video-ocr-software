@@ -6,13 +6,13 @@
                                                    full top-5 per char stays in the .jsonl)
 
 Each validated sheet row N s was read from the saved debug frame tNNNN_original.png, so every
-model sees exactly the image behind the hand-checked value. Results go to lab-data/bench/
+model sees exactly the image behind the hand-checked value. Results go to lab-data-archive/bench/
 (git-ignored: they are measured readings). Greedy decoding, fixed seed, one server slot.
 
 --clean (with either form): frames are sampled from the video the way the app does it
 (sharpest frame per second, unfiltered) instead of the debug frames, which carry V6's reading
-in a banner. Results go to lab-data/bench-clean/.
---masked: the same debug frames with the banner painted black (lab-data/bench-masked/), to test
+in a banner. Results go to lab-data-archive/bench-clean/.
+--masked: the same debug frames with the banner painted black (lab-data-archive/bench-masked/), to test
 whether the models were reading V6's text.
 """
 from __future__ import annotations
@@ -40,7 +40,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SERVER = ROOT / "runtime" / "llama" / "b13360" / "cuda" / "llama-server.exe"
 CLEAN = "--clean" in sys.argv
 MASKED = "--masked" in sys.argv
-OUT = ROOT / "lab-data" / ("bench-clean" if CLEAN else "bench-masked" if MASKED else "bench")
+OUT = ROOT / "lab-data-archive" / ("bench-clean" if CLEAN else "bench-masked" if MASKED else "bench")
 BANNER_ROWS = 70  # V6 debug frames: reading/conf banner and "Candidates" line live in the top rows
 MODELS = LOCAL_MODELS  # name: (folder, weights, mmproj), shared with the app
 PROMPT = 'Read the number on the digital display. Answer as JSON: {"reading": "<number>"}.'

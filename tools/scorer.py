@@ -17,7 +17,7 @@ from pathlib import Path
 
 import openpyxl
 
-VALIDATED = Path(__file__).resolve().parent.parent / "lab-data" / "validated"
+VALIDATED = Path(__file__).resolve().parent.parent / "lab-data-archive" / "validated"
 
 
 def _col(header: list, *names: str, exclude: str = "") -> int | None:
