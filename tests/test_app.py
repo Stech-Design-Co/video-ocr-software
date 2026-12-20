@@ -22,6 +22,13 @@ class TestApp(unittest.TestCase):
         self.assertEqual(app._box(False, "empty")["elem_classes"], ["empty", "off"])
         self.assertEqual(app._box(True, "empty")["elem_classes"], ["empty"])
 
+    def test_pick_folder(self):
+        from unittest import mock
+        with mock.patch("tkinter.filedialog.askdirectory", return_value="C:/Lab/Videos"):
+            self.assertEqual(app._pick_folder("old"), "C:\\Lab\\Videos")  # Windows separators
+        with mock.patch("tkinter.filedialog.askdirectory", return_value=""):
+            self.assertEqual(app._pick_folder("old"), "old")  # Cancel keeps the folder
+
 
 if __name__ == "__main__":
     unittest.main()

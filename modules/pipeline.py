@@ -451,6 +451,7 @@ def _nvidia_smi_query() -> list[tuple[int, int, str]] | None:
              "--query-gpu=memory.used,utilization.gpu,name",
              "--format=csv,noheader,nounits"],
             capture_output=True, text=True, timeout=10,
+            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),  # no console flash in the windowed exe
         )
     except (FileNotFoundError, OSError, subprocess.SubprocessError):
         return None

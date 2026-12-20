@@ -14,10 +14,7 @@ on every event - an earlier version's animated bar painted an overlay on every o
 flickered, and hammered the iGPU (which slowed the dGPU model reads).
 """
 
-# Launch the GUI. Open the printed URL in a browser:
-#   http://127.0.0.1:7860     (VIDEOOCR_PORT changes the port)
-# On launch: if a server is already on that port it is reused (no second launch);
-# otherwise the server starts and your default browser opens. (See __main__.)
+# Started by launcher.py, which opens the app window and quits with it.
 
 from __future__ import annotations
 
@@ -27,7 +24,6 @@ import html
 import os
 import queue
 import re
-import socket
 import subprocess
 import threading
 import time
@@ -44,7 +40,7 @@ import runtime
 import uistate
 from pipeline import process_video, finalize_partial, check_gpu, Cancelled, _fmt_hms
 
-VERSION = "v9.5.0"
+VERSION = "v9.5.5"
 
 # Module-level coordination (single local user, one run at a time).
 _SWAP = threading.Event()        # manual judge-swap gate
@@ -400,10 +396,30 @@ def _remember(key, value):
 
 
 def _save_folders(in_dir, out_dir, models_dir):
-    s = {**uistate.load_settings(), "input_dir": in_dir.strip(), "outputs_dir": out_dir.strip(),
-         "models_dir": models_dir.strip()}
-    uistate.save_settings(s)
-    return "Saved.", gr.update(choices=_input_videos(s["input_dir"])), models.status(s["models_dir"])
+    """Clean and save the three folders; say which ones don't exist yet."""
+    in_dir, out_dir, models_dir = (uistate.clean_folder(f) for f in (in_dir, out_dir, models_dir))
+    uistate.save_settings({**uistate.load_settings(), "input_dir": in_dir, "outputs_dir": out_dir,
+                           "models_dir": models_dir})
+    msg = "Saved."
+    if in_dir and not Path(in_dir).is_dir():
+        msg += " Input folder not found: check the path."
+    if not (runtime.APP_ROOT / models_dir).is_dir():  # a full path ignores APP_ROOT
+        msg += " Model storage folder not found: check the path, or download models below."
+    return (in_dir, out_dir, models_dir, msg, gr.update(choices=_input_videos(in_dir)), models.status(models_dir))
+
+
+def _pick_folder(current):
+    """The Windows folder picker, in front of the app window. Cancel keeps the current folder."""
+    import tkinter
+    from tkinter import filedialog
+    root = tkinter.Tk()
+    root.withdraw()
+    root.attributes("-topmost", True)
+    start = uistate.clean_folder(current or "")
+    chosen = filedialog.askdirectory(parent=root, initialdir=start if start and Path(start).is_dir() else None,
+                                     title="Choose a folder")
+    root.destroy()
+    return str(Path(chosen)) if chosen else current
 
 
 def _load_folders():
@@ -662,16 +678,17 @@ def build_ui() -> gr.Blocks:
         with gr.Column(elem_classes=["off"]) as settings_page:
             gr.Markdown("## Settings")
             gr.Markdown("### Folders")
-            in_dir = gr.Textbox(value=S["input_dir"], label="Input folder",
-                                info="Videos found here can be picked on the Scan page. (The browser's own file "
-                                     "dialog cannot be pointed at a folder.)")
-            out_dir = gr.Textbox(value=S["outputs_dir"], label="Output folder",
-                                 info="Each scan gets its own folder here, with the spreadsheet inside.")
-            mdir = gr.Textbox(value=S["models_dir"], label="Model storage folder",
-                              info="Models are 7 to 10 GB each. A short name is relative to the app folder.")
-            with gr.Row():
-                save_set_btn = gr.Button("Save folders", variant="primary")
-                set_msg = gr.Markdown("")
+            gr.Markdown("Click Browse, or paste a full path such as `D:\\Lab\\Videos`. Saved automatically.")
+            folder_rows = []
+            for label, key, info in (
+                    ("Input folder", "input_dir", "Videos found here can be picked on the Scan page."),
+                    ("Output folder", "outputs_dir", "Each scan gets its own folder here, with the spreadsheet inside."),
+                    ("Model storage folder", "models_dir", "Models are 7 to 10 GB each.")):
+                with gr.Row(equal_height=True):
+                    box = gr.Textbox(value=S[key], label=label, info=info, scale=5)
+                    folder_rows.append((box, gr.Button("Browse…", scale=1, min_width=110)))
+            (in_dir, in_browse), (out_dir, out_browse), (mdir, mdir_browse) = folder_rows
+            set_msg = gr.Markdown("")
             gr.Markdown("### Models")
             mtable = gr.Dataframe(models.status(S["models_dir"]), headers=["model", "state", "GB"],
                                   interactive=False)
@@ -747,7 +764,12 @@ def build_ui() -> gr.Blocks:
         review_df.select(_enlarge, rv, preview, show_progress="hidden")
         save_corr_btn.click(_save_corrections, rv, saved_msg, show_progress="hidden")
 
-        save_set_btn.click(_save_folders, [in_dir, out_dir, mdir], [set_msg, picked, mtable], show_progress="hidden")
+        folders = [in_dir, out_dir, mdir]
+        save_outputs = folders + [set_msg, picked, mtable]
+        gr.on([b.blur for b in folders], _save_folders, folders, save_outputs, show_progress="hidden")
+        for box, btn in folder_rows:
+            btn.click(_pick_folder, box, box, show_progress="hidden").then(
+                _save_folders, folders, save_outputs, show_progress="hidden")
         demo.load(_load_folders, None, [in_dir, out_dir, mdir, picked, mtable], show_progress="hidden")
         remote.change(_box, remote, remote_box, show_progress="hidden")
         theme.change(lambda t: _remember("theme", t), theme, None,
@@ -764,26 +786,10 @@ def build_ui() -> gr.Blocks:
     return demo
 
 
-def launch(port: int = _PORT, inbrowser: bool = True) -> None:
+def launch(port: int = _PORT) -> None:
+    """Start the server and return; launcher.py keeps the process alive while the window is open."""
     dark = str(uistate.load_settings()["theme"] == "dark").lower()
-    build_ui().launch(server_name=_HOST, server_port=port, inbrowser=inbrowser, footer_links=[], theme=THEME, css=CSS,
+    build_ui().launch(server_name=_HOST, server_port=port, inbrowser=False, prevent_thread_lock=True,
+                      footer_links=[], theme=THEME, css=CSS,
                       js=f"() => document.body.classList.toggle('dark', {dark})")
 
-
-def _port_in_use(host: str, port: int) -> bool:
-    """True if something is already listening on host:port (a server is up)."""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
-        s.settimeout(0.5)
-        return s.connect_ex((host, port)) == 0
-
-
-if __name__ == "__main__":
-    url = f"http://{_HOST}:{_PORT}"
-    # If a server is already serving this port (e.g. a previous run), reuse it:
-    # don't launch a second one (which would crash with "port in use") and don't
-    # pop a browser. Otherwise start the server and open the default browser.
-    if _port_in_use(_HOST, _PORT):
-        print(f"Video OCR already running at {url} - reusing it (not launching a second server).")
-    else:
-        print(f"Starting Video OCR at {url}")
-        launch(inbrowser=not os.environ.get("VIDEOOCR_NO_BROWSER"))  # set it when testing

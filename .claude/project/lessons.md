@@ -100,3 +100,11 @@ page switches in more than one order.
 
 The Review table showed `raw_reading` (the model's JSON reply) because the fixture's raw text was the bare
 number. Fixtures should hold what the model really returns.
+
+## An Edge app window only ends its process with background mode off
+
+`msedge --app=URL --user-data-dir=<own folder>` gives a window whose process can be waited on, but
+only with `--disable-background-mode --disable-features=msEdgeStartupBoost`; otherwise Edge can
+stay running after the window closes and the app never quits. To test a close from a script, post
+WM_CLOSE to the window handle; `Process.CloseMainWindow()` did not close it. Scripted keystrokes
+do not drive the Windows folder picker reliably: test what the app does with its answer instead.

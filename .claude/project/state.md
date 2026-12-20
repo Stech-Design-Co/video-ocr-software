@@ -68,3 +68,7 @@ v9.5.0 detail: `spec.md`.
   turned into 24 (decided 2026-12-19, `uistate._reading`). Pages and boxes hide with the `off` class (`app._box`), buttons with `visible="hidden"` (lessons.md).
 - The bundled llama-server stops when a scan ends, so the app holds no VRAM while idle; the next scan
   loads the reader again (~10 s). Decided 2026-12-19, `app._run`.
+- v9.5.5 (2026-12-19): the app opens in its own window, not a browser tab and terminal. Edge app mode
+  (ships with Windows, nothing installed), chosen over pywebview (a new dependency and WebView2
+  packaging). Closing the window quits the app. Folder fields take full paths, strip "Copy as path"
+  quotes, have Browse buttons (Windows folder picker via tkinter) and save on their own.

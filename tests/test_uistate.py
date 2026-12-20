@@ -112,5 +112,14 @@ class CorrectionsTest(unittest.TestCase):
         self.assertEqual(len(ws._charts), 1)
 
 
+class TestCleanFolder(unittest.TestCase):
+    def test_pasted_paths(self):
+        self.assertEqual(uistate.clean_folder(' "D:\\Lab\\Videos" '), "D:\\Lab\\Videos")  # Copy as path
+        self.assertEqual(uistate.clean_folder("models"), "models")
+        os.environ["VIDEOOCR_T"] = "C:\\X"
+        self.assertEqual(uistate.clean_folder("%VIDEOOCR_T%\\out"), "C:\\X\\out")
+        self.assertFalse(uistate.clean_folder("~").startswith("~"))
+
+
 if __name__ == "__main__":
     unittest.main()

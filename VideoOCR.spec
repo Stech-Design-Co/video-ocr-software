@@ -11,18 +11,18 @@ for pkg in ("gradio", "gradio_client", "safehttpx", "groovy", "huggingface_hub")
     datas += d; binaries += b; hidden += h
 
 a = Analysis(
-    ["modules/app.py"],
+    ["modules/launcher.py"],
     pathex=["modules"],
     datas=datas,
     binaries=binaries,
     hiddenimports=hidden,
     # bench-only or unused; torch/paddle/transformers get pulled in by optional imports (+3.6 GB)
-    excludes=["matplotlib", "tkinter", "torch", "torchvision", "torchaudio", "paddle",
+    excludes=["matplotlib", "torch", "torchvision", "torchaudio", "paddle",
               "paddleocr", "transformers", "tensorboard", "tensorflow"],
     module_collection_mode={"gradio": "py"},  # gradio reads its own source at runtime
 )
 pyz = PYZ(a.pure)
-exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="VideoOCR", console=True)
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="VideoOCR", console=False)  # no terminal; launcher.py logs instead
 COLLECT(exe, a.binaries, a.datas, name="VideoOCR")
 
 out = Path(DISTPATH) / "VideoOCR" / "runtime"

@@ -1,4 +1,4 @@
-# Video OCR — v9.5.0
+# Video OCR — v9.5.5
 
 Reads a digital numeric display from video footage using a local vision-language model, flags doubtful readings, and exports one spreadsheet per video. Runs on-device and offline: the app ships with its own model server, so nothing else needs installing. A remote OpenAI-compatible server (LM Studio, or a hosted API with a key) can be used instead.
 
@@ -32,16 +32,18 @@ The aforementioned task was to go through videos second-by-second and record the
 
 ## Installation
 
-**The app (recommended):** unzip the `VideoOCR` folder anywhere and double-click `VideoOCR.exe`. No Python needed. Then open **Settings** (bottom of the sidebar), choose your folders, and download the models under **Models**.
+**The app (recommended):** unzip the `VideoOCR` folder anywhere and double-click `VideoOCR.exe`. No Python needed. It opens in its own window (a "Starting" page for about half a minute, then the app); closing the window quits the app. Then open **Settings** (bottom of the sidebar), choose your folders with **Browse…**, and download the models under **Models**.
+
+The window is Microsoft Edge in app mode, which comes with Windows 10 and 11. Without Edge the app opens in your default browser instead and keeps running until you end `VideoOCR.exe` in Task Manager. Start-up messages and errors go to `%LOCALAPPDATA%\VideoOCR\app.log`.
 
 **From source:** Python 3.10+ (developed on 3.13).
 
 ```bash
 pip install -r requirements.txt
-python modules/app.py
+python modules/launcher.py
 ```
 
-The app opens at `http://127.0.0.1:7860` (if something is already running on that port, it reuses it). The model server lives in `runtime/`.
+Same window as the app, served at `http://127.0.0.1:7860` (`VIDEOOCR_PORT` changes the port; `VIDEOOCR_NO_BROWSER=1` opens no window). Starting it again while it runs just opens another window. The model server lives in `runtime/`.
 
 ## Using it
 
@@ -50,7 +52,7 @@ The sidebar has three pages, plus **Settings** at the bottom. The bottom of the 
 1. **Scan a video.** Drop in one or more videos (or pick them from your input folder), set the reading format (default `NN.N`, e.g. `24.6`), choose the checks, and click **Start scan**. Crop or trim the video to the display first; there is no in-app cropping. **More options** holds the model choice, frame rate, frame pick, filter and jump sensitivity.
 2. **Live progress.** Shows the stage, a progress bar, readings and flags so far, and the run log. The readings table can be folded away (the app remembers). **Cancel** offers to discard or save partial results. **Open spreadsheet** and **Open run folder** open the results in Windows.
 3. **Review results.** Shows this session's scan, or your latest results from the output folder. Each row shows the time, the frame, the model's reading, its confidence, any flags, and a box for a correction. Show flagged rows only or everything, sort by any column, click a frame to enlarge it, and **Save corrections to spreadsheet**.
-4. **Settings.** Input, output and model storage folders; download or remove models; use a remote model server instead; light or dark theme.
+4. **Settings.** Input, output and model storage folders (**Browse…** or paste a full path; saved as you go); download or remove models; use a remote model server instead; light or dark theme.
 
 ## Configuration reference
 
@@ -71,8 +73,8 @@ All settings are explicit: nothing is inferred from the video or filename. Defau
 | Allowed range | off | Off until you supply real physical bounds. |
 | Decoding | temperature `0`, top-k `1`, seed `42` | Fixed. |
 | Remote server | off | Base URL, model ids and API key under Settings. Manual model swap is available for servers that need it. |
-| Output folder | `Outputs` | Relative to the app folder unless absolute. |
-| Model storage folder | `models` | Relative to the app folder unless absolute. |
+| Output folder | `Outputs` | A full path, or a name inside the app folder. Quotes from Windows' "Copy as path" are removed. |
+| Model storage folder | `models` | A full path, or a name inside the app folder. |
 
 The model server always runs the models entirely in GPU memory on the NVIDIA card, without keeping a copy of the model in system RAM.
 
@@ -119,6 +121,7 @@ A killed or cancelled scan can be re-run: frames already read come from a cache 
 
 ```
 modules/
+  launcher.py     # starts the app in its own window, quits with it
   app.py          # Gradio UI
   uistate.py      # remembered settings, run listing, saving corrections
   pipeline.py     # orchestrator: intake, sampling, filtering, reading, output

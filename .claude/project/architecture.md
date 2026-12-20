@@ -174,8 +174,11 @@ anything above a 1920px ceiling. See [lessons.md](lessons.md) for why that cap i
 Gradio, thin by rule. Upload, every setting exposed with hover tooltips, one static per-stage
 progress bar plus a live elapsed clock, a run log, a flagged count, Check GPU, Cancel with a
 Discard / Save-partial choice, and an Excel download. It runs `process_video` on a worker thread and
-gates the manual model swap with a Continue button. Launches on an explicit
-`server_name=127.0.0.1, server_port=7860`, reusing the port if something already holds it.
+gates the manual model swap with a Continue button. `launcher.py` is the entry point (and the exe's):
+it opens an Edge app-mode window at once on a "Starting" page, starts the server on
+`127.0.0.1:7860`, and exits when that window's Edge process ends (own profile under
+`%LOCALAPPDATA%\VideoOCR`, background mode off). If the port already answers it only opens a window.
+The exe is windowed (no console); output goes to `%LOCALAPPDATA%\VideoOCR\app.log`.
 
 ## Local runtime (`runtime.py`)
 

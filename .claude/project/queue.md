@@ -3,7 +3,9 @@
 What's next, in order. One heavy job at a time on the laptop (GPU runs alone).
 
 1. v9.5.0 committed (80a96a1) and tagged, not pushed. `lab-data/scratch/gpu-check/` deleted on Sid's OK.
-2. After v9.5.0: OCR-specific models through the bench; v10 native UI; professor's samples; Mac/ARC delivery.
+2. v9.5.5: own app window, no terminal, folder Browse buttons and full paths. Built and checked
+   (window opens in ~3 s, app in ~15 s, quits with its window, scan works in the windowed exe).
+3. After v9.5.5: OCR-specific models through the bench; v10 native UI; professor's samples; Mac/ARC delivery.
 
 ## Later
 - IMG_7448 / IMG_7449 score 21% / 48-53%, misses off by 0.1-0.3 on a display that changes every second and

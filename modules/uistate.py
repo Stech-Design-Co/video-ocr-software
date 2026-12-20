@@ -7,6 +7,7 @@ evidence: a person corrects, the app never does).
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 from openpyxl import load_workbook
@@ -35,6 +36,12 @@ def load_settings(path: Path = SETTINGS_FILE) -> dict:
 def save_settings(settings: dict, path: Path = SETTINGS_FILE) -> None:
     Path(path).write_text(json.dumps({k: settings[k] for k in DEFAULTS if k in settings}, indent=2),
                           encoding="utf-8")
+
+
+def clean_folder(text: str) -> str:
+    """A folder as typed or pasted: spaces and the quotes of Windows' "Copy as path" dropped,
+    ~ and %VARIABLES% expanded. A full path stays as it is."""
+    return os.path.expanduser(os.path.expandvars(text.strip().strip('"').strip("'").strip()))
 
 
 def sheet_of(run: Path) -> Path | None:

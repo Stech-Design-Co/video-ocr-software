@@ -11,15 +11,15 @@ For the V9 core as imported. Update this when v9.5.0 changes how it launches.
 2. **The video is already cropped and trimmed** to the display. There is no in-app cropping.
 3. **Confirm the dGPU.** Use the front-end's Check GPU button, or call
    `pipeline.check_gpu(cfg)`. An accidental iGPU run works but is many times slower.
-4. **Port 7860 is free**, or accept that the front-end will reuse whatever is already there.
+4. **Port 7860 is free**, or accept that the launcher will open a window onto whatever is already there.
 
 ## Launch
 
 ```bash
-python modules/app.py
+python modules/launcher.py
 ```
 
-Opens `http://127.0.0.1:7860`. The launching terminal must stay open for the life of the run. VS
+Opens the app in its own window at `http://127.0.0.1:7860`; closing the window ends the app. VS
 Code does not need to be open.
 
 Use the Python 3.13 interpreter that has `requirements.txt` installed; a different Python on PATH

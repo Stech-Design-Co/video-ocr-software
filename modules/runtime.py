@@ -35,7 +35,8 @@ def pick_backend(root: Path = RUNTIME) -> tuple[Path, list[str]]:
         return cuda, ["--device", "CUDA0"]  # the NVIDIA card only, never a CPU or integrated GPU
     if not vulkan.is_file():
         raise RuntimeError(f"No llama-server found under {root}")
-    out = subprocess.run([str(vulkan), "--list-devices"], capture_output=True, text=True, timeout=60).stdout
+    out = subprocess.run([str(vulkan), "--list-devices"], capture_output=True, text=True, timeout=60,
+                         creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
     return vulkan, vulkan_device_args(out)
 
 
