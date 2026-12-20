@@ -76,3 +76,7 @@ v9.5.0 detail: `spec.md`.
   signed in and synced the Windows account's passwords, bookmarks and history). Review opens on the
   newest run, not "this session's"; lists refresh on page open and with Refresh buttons. Typing on a
   Correction cell replaces its value, as in a spreadsheet.
+- Considered, not built (2026-12-20): Claude Haiku 5.5 as an optional reader or second opinion over the
+  API. ~2,700 image tokens per full-size frame, about $0.13 per 8-minute video one pass (estimate from
+  published pricing). Limits: no token probabilities (no measured confidence), no sampling parameters
+  (no repeatable reads), frames leave the machine. On-device stays the default; Sid was only curious.

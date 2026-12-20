@@ -16,9 +16,11 @@ a = Analysis(
     datas=datas,
     binaries=binaries,
     hiddenimports=hidden,
-    # bench-only or unused; torch/paddle/transformers get pulled in by optional imports (+3.6 GB)
+    # bench-only or unused; torch/paddle/transformers get pulled in by optional imports (+3.6 GB);
+    # cupy drags in 1.3 GB of CUDA DLLs (llama-server ships its own)
     excludes=["matplotlib", "torch", "torchvision", "torchaudio", "paddle",
-              "paddleocr", "transformers", "tensorboard", "tensorflow"],
+              "paddleocr", "transformers", "tensorboard", "tensorflow",
+              "cupy", "cupyx", "cupy_backends"],
     module_collection_mode={"gradio": "py"},  # gradio reads its own source at runtime
 )
 pyz = PYZ(a.pure)

@@ -2,22 +2,27 @@
 
 What's next, in order. One heavy job at a time on the laptop (GPU runs alone).
 
-1. v9.5.0 committed (80a96a1) and tagged, not pushed. `lab-data/scratch/gpu-check/` deleted on Sid's OK.
-2. v9.5.5: own app window, no terminal, folder Browse buttons and full paths. Built and checked
-   (window opens in ~3 s, app in ~15 s, quits with its window, scan works in the windowed exe).
+0. Next: push main + tag v9.5.6 and publish its GitHub release (zip of `dist/VideoOCR` without
+   `ui_settings.json`, 7-Zip at below-normal priority, 4 threads) once Sid says so.
+1. v9.5.0: pushed, tagged, GitHub release with the zipped app (1.87 GB). `lab-data/scratch/gpu-check/`
+   deleted on Sid's OK.
+2. v9.5.5: own app window, no terminal, folder Browse buttons and full paths. Pushed, tagged, GitHub
+   release (marked Latest). Ignore rule for every `lab-data*` folder and the scorer/bench move to
+   `lab-data-archive/` are pushed too (76a2c4c).
 3. v9.5.6 (fixes), done: lists refresh on page open plus Refresh buttons; bigger model reading; first
    keypress in a Correction cell no longer lost; Review layout with Save on top; saved theme applies at
-   start; app window InPrivate with sync off. Ask Sid before deleting the old synced window profile
-   (`%LOCALAPPDATA%\VideoOCR\window`, made by v9.5.5).
+   start; app window InPrivate with sync off. The old synced window profile (v9.5.5) was deleted on
+   Sid's OK, 2026-12-20. CuPy and its CUDA DLLs dropped from the build on Sid's word (2.6 -> 1.3 GB;
+   40 s clip scanned on the RTX with the trimmed exe). Tagged v9.5.6 locally; not pushed, no release.
 4. v9.5.9 (speed), each step measured, accuracy checked with the scorer where it can change readings:
    - Shrink frames before the model: crops are upscaled to 1080p by Clipchamp, so ~2,000 image tokens
      of blur per frame. Bench on the validated videos first (lessons.md: image size fails silently).
    - Batched reads: llama-server `-np 2..4` (context scaled to match) and concurrent requests.
    - Read while sampling (CPU sampler feeds a queue the GPU reader drains).
-   - Faster sharpness pick: half-size float32 Laplacian (39 -> 106 fps measured); measure how often
-     it picks a different frame and how much sharper the old pick was.
-   - Drop CuPy from the build (1.27 GB of unused CUDA DLLs from torch/lib).
-   - Startup time (Sid has comments to add).
+   - Startup time.
+   - After the frame-size change (Sid, 2026-12-20): faster sharpness pick, half-size float32 Laplacian
+     (39 -> 106 fps measured); measure how often it picks a different frame and how much sharper the
+     old pick was.
    - Cache Review thumbnails.
    - Look again at dropped decimals: many `decimal_inserted` flags on blurry upscaled crops (c8 run).
 5. End goal (Sid, 2026-12-20): a fully native app, no Python, Gradio or browser. Language open (C++, C#,
