@@ -1,0 +1,27 @@
+"""UI smoke test: the page builds, and no container hides with visible= (Gradio 6 bugs, see lessons.md)."""
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "modules"))
+import gradio as gr  # noqa: E402
+
+import app  # noqa: E402
+
+
+class TestApp(unittest.TestCase):
+    def test_builds_and_containers_hide_with_the_off_class(self):
+        demo = app.build_ui()
+        boxes = [b for b in demo.blocks.values() if isinstance(b, (gr.Column, gr.Group, gr.Row, gr.Accordion))]
+        self.assertTrue(boxes)
+        self.assertEqual([b for b in boxes if b.visible is not True], [])
+        hidden = [b for b in boxes if "off" in (b.elem_classes or [])]
+        self.assertGreaterEqual(len(hidden), 3)  # Live, Review and Settings start hidden; only Scan shows
+
+    def test_box(self):
+        self.assertEqual(app._box(False, "empty")["elem_classes"], ["empty", "off"])
+        self.assertEqual(app._box(True, "empty")["elem_classes"], ["empty"])
+
+
+if __name__ == "__main__":
+    unittest.main()

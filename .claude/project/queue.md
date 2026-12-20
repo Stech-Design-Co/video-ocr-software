@@ -2,14 +2,15 @@
 
 What's next, in order. One heavy job at a time on the laptop (GPU runs alone).
 
-1. Ask before: committing (all work since 97bb0c3 is uncommitted), tagging v9.5.0, deleting lab-data scratch
-   (`lab-data/scratch/gpu-check/`).
+1. v9.5.0 committed (80a96a1) and tagged, not pushed. `lab-data/scratch/gpu-check/` deleted on Sid's OK.
 2. After v9.5.0: OCR-specific models through the bench; v10 native UI; professor's samples; Mac/ARC delivery.
 
 ## Later
-- IMG_7448 / IMG_7449 score 21% / 48-53% with most misses unflagged (off by 0.1-0.3 on a display that
-  changes every second). Same before this build. Find out whether it is the reads or where in each second the
-  frame and the validated value come from, before trusting the flags on fast-changing displays.
+- IMG_7448 / IMG_7449 score 21% / 48-53%, misses off by 0.1-0.3 on a display that changes every second and
+  unflagged. Same before this build, and the 2026-12-19 bench (state.md) puts this down to truth timing (the
+  validated value comes from another moment in the second), not misreads. Score these clips within 1 s.
+- UI smoke test (`tests/test_app.py`) checks the page builds and hides containers with the `off` class;
+  clicking through pages and Review is still by hand.
 - The Live table fills only when a scan finishes (it reads the spreadsheet). Filling it per reading needs the
   reads streamed to the UI; titled "filled in when the scan finishes" until then.
 - Review thumbnails for ~200 rows take a few seconds after each sort or filter change.
