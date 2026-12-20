@@ -72,3 +72,7 @@ v9.5.0 detail: `spec.md`.
   (ships with Windows, nothing installed), chosen over pywebview (a new dependency and WebView2
   packaging). Closing the window quits the app. Folder fields take full paths, strip "Copy as path"
   quotes, have Browse buttons (Windows folder picker via tkinter) and save on their own.
+- v9.5.6 (2026-12-20): the app window is Edge InPrivate with sync off (v9.5.5's own profile got
+  signed in and synced the Windows account's passwords, bookmarks and history). Review opens on the
+  newest run, not "this session's"; lists refresh on page open and with Refresh buttons. Typing on a
+  Correction cell replaces its value, as in a spreadsheet.

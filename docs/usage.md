@@ -1,4 +1,4 @@
-# Video OCR — v9.5.5
+# Video OCR — v9.5.6
 
 Reads a digital numeric display from video footage using a local vision-language model, flags doubtful readings, and exports one spreadsheet per video. Runs on-device and offline: the app ships with its own model server, so nothing else needs installing. A remote OpenAI-compatible server (LM Studio, or a hosted API with a key) can be used instead.
 
@@ -32,7 +32,7 @@ The aforementioned task was to go through videos second-by-second and record the
 
 ## Installation
 
-**The app (recommended):** unzip the `VideoOCR` folder anywhere and double-click `VideoOCR.exe`. No Python needed. It opens in its own window (a "Starting" page for about half a minute, then the app); closing the window quits the app. Then open **Settings** (bottom of the sidebar), choose your folders with **Browse…**, and download the models under **Models**.
+**The app (recommended):** unzip the `VideoOCR` folder anywhere and double-click `VideoOCR.exe`. No Python needed. It opens in its own window (a "Starting" page for about half a minute, then the app); closing the window quits the app. The window is InPrivate with sync off, so it never signs in to or syncs your Microsoft account; that is why its title says [InPrivate]. Then open **Settings** (bottom of the sidebar), choose your folders with **Browse…**, and download the models under **Models**.
 
 The window is Microsoft Edge in app mode, which comes with Windows 10 and 11. Without Edge the app opens in your default browser instead and keeps running until you end `VideoOCR.exe` in Task Manager. Start-up messages and errors go to `%LOCALAPPDATA%\VideoOCR\app.log`.
 
@@ -49,9 +49,9 @@ Same window as the app, served at `http://127.0.0.1:7860` (`VIDEOOCR_PORT` chang
 
 The sidebar has three pages, plus **Settings** at the bottom. The bottom of the sidebar also says **Ready**, or what is missing (no GPU found, a model not downloaded).
 
-1. **Scan a video.** Drop in one or more videos (or pick them from your input folder), set the reading format (default `NN.N`, e.g. `24.6`), choose the checks, and click **Start scan**. Crop or trim the video to the display first; there is no in-app cropping. **More options** holds the model choice, frame rate, frame pick, filter and jump sensitivity.
+1. **Scan a video.** Drop in one or more videos (or pick them from your input folder; the list updates when you open the page, or with **↻ Refresh list**), set the reading format (default `NN.N`, e.g. `24.6`), choose the checks, and click **Start scan**. Crop or trim the video to the display first; there is no in-app cropping. **More options** holds the model choice, frame rate, frame pick, filter and jump sensitivity.
 2. **Live progress.** Shows the stage, a progress bar, readings and flags so far, and the run log. The readings table can be folded away (the app remembers). **Cancel** offers to discard or save partial results. **Open spreadsheet** and **Open run folder** open the results in Windows.
-3. **Review results.** Shows this session's scan, or your latest results from the output folder. Each row shows the time, the frame, the model's reading, its confidence, any flags, and a box for a correction. Show flagged rows only or everything, sort by any column, click a frame to enlarge it, and **Save corrections to spreadsheet**.
+3. **Review results.** Opens on the newest run in your output folder (**↻ Refresh runs** looks again; the Run list holds the older ones). Each row shows the time, the frame, the model's reading in large type, its confidence, any flags, and a box for a correction: click it and type, as in a spreadsheet (typing replaces what is there; double-click to edit it instead). Show flagged rows only or everything, sort by any column, click a frame to enlarge it, and **Save corrections** (top right).
 4. **Settings.** Input, output and model storage folders (**Browse…** or paste a full path; saved as you go); download or remove models; use a remote model server instead; light or dark theme.
 
 ## Configuration reference

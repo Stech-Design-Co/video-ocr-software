@@ -22,6 +22,23 @@ class TestApp(unittest.TestCase):
         self.assertEqual(app._box(False, "empty")["elem_classes"], ["empty", "off"])
         self.assertEqual(app._box(True, "empty")["elem_classes"], ["empty"])
 
+    def test_refresh_inputs_keeps_picks_that_still_exist(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as d:
+            for n in ("a.mp4", "b.MOV", "notes.txt"):
+                Path(d, n).write_bytes(b"")
+            u = app._refresh_inputs(f'"{d}"', ["a.mp4", "gone.mp4"])  # pasted with quotes
+            self.assertEqual(u["choices"], ["a.mp4", "b.MOV"])
+            self.assertEqual(u["value"], ["a.mp4"])
+
+    def test_window_address_carries_the_saved_theme(self):
+        import launcher
+        from unittest import mock
+        with mock.patch("pathlib.Path.read_text", return_value='{"theme": "light"}'):
+            self.assertTrue(launcher._app_url().endswith("/?__theme=light"))
+        with mock.patch("pathlib.Path.read_text", side_effect=OSError):
+            self.assertTrue(launcher._app_url().endswith("/?__theme=dark"))
+
     def test_pick_folder(self):
         from unittest import mock
         with mock.patch("tkinter.filedialog.askdirectory", return_value="C:/Lab/Videos"):

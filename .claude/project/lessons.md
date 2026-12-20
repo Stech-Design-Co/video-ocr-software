@@ -108,3 +108,18 @@ only with `--disable-background-mode --disable-features=msEdgeStartupBoost`; oth
 stay running after the window closes and the app never quits. To test a close from a script, post
 WM_CLOSE to the window handle; `Process.CloseMainWindow()` did not close it. Scripted keystrokes
 do not drive the Windows folder picker reliably: test what the app does with its answer instead.
+
+## Gradio 6 page scripts, table height and Edge profiles (v9.5.6)
+
+- `launch(js=...)` is stored in Gradio 6's config but never runs. Page scripts go in `launch(head=...)`
+  as a `<script>`. The theme setting was silently never applied at start-up because of this; Gradio's
+  own switch is the `?__theme=light|dark` query on the page address (launcher.py adds it).
+- Forcing the Dataframe's scroll height with CSS (`.table-wrap { max-height: calc(100vh - …) }`)
+  froze the page once the table filled: its virtual list re-measures forever. Use `max_height=` only.
+- Its cells are `div.body-cell[data-col=N]` (0-based), not `td`; style them by that.
+- An Edge `--app` window with its own `--user-data-dir` gets signed in to the Windows Microsoft account
+  automatically and sets up full sync (passwords, bookmarks, history) in that profile. `--inprivate`
+  plus `--disable-sync` stops sync; the title then shows "[InPrivate]".
+- The built-in browser pane cannot run page scripts while the session's window is closed. Headless
+  Edge driven over the DevTools protocol (`websockets` already ships with Gradio) works, including
+  real key presses (scratch helper `cdp.py` pattern).

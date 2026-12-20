@@ -40,7 +40,7 @@ import runtime
 import uistate
 from pipeline import process_video, finalize_partial, check_gpu, Cancelled, _fmt_hms
 
-VERSION = "v9.5.5"
+VERSION = "v9.5.6"
 
 # Module-level coordination (single local user, one run at a time).
 _SWAP = threading.Event()        # manual judge-swap gate
@@ -106,6 +106,11 @@ CSS = """
 .empty button { width:auto !important; flex-grow:0 !important; padding:8px 28px; }
 .note { color:#517DD9; }
 .big img { max-width:100%; border-radius:4px; }
+/* Review: the reading as big as the digits in the frame, so wrong values stand out */
+#rtable .body-cell[data-col="2"], #rtable .body-cell[data-col="2"] *,
+#rtable .body-cell[data-col="5"], #rtable .body-cell[data-col="5"] * { font-size:26px !important; font-weight:600; }
+.sticky { position:sticky; top:8px; align-self:flex-start; }
+.counts { gap:24px; } .counts p { margin:0 !important; }
 """
 # System fonts (no web font: the app works offline).
 THEME = gr.themes.Base(font=[gr.themes.Font("Segoe UI"), gr.themes.Font("system-ui"), gr.themes.Font("sans-serif")],
@@ -510,16 +515,19 @@ def _box(on, *cls):
     return gr.update(elem_classes=[*cls] if on else [*cls, "off"])
 
 
+def _refresh_inputs(in_dir, picked):
+    """A fresh look at the input folder; picked videos that are still there stay picked."""
+    names = _input_videos(uistate.clean_folder(in_dir or ""))
+    return gr.update(choices=names, value=[p for p in picked or [] if p in names])
+
+
 def _open_review(out_dir, only_flagged, sort_by, reverse):
-    """Fill the Review page: this session's run, else the latest in the output folder, else 'Nothing to see'."""
+    """Fill the Review page from a fresh look at the output folder: the newest run, else 'Nothing to see'."""
     runs = uistate.list_runs(pipeline._outputs_root(Config(outputs_dir=out_dir)))
     if not runs:
-        return (_box(True, "empty"), _box(False), "", gr.update(), None,
-                gr.update(), "", "", PREVIEW_HINT)
-    session = _SESSION["run"] in runs
-    run = _SESSION["run"] if session else runs[0]
-    note = "" if session else "No scan yet this session. Showing your latest results from the output folder."
-    return (_box(False, "empty"), _box(True), note,
+        return (_box(True, "empty"), _box(False), gr.update(), None, gr.update(), "", "", PREVIEW_HINT)
+    run = runs[0]
+    return (_box(False, "empty"), _box(True),
             gr.update(choices=[(p.name, str(p)) for p in runs], value=str(run)),
             *_load_run(run, only_flagged, sort_by, reverse))
 
@@ -560,7 +568,8 @@ def _save_corrections(rv):
         return f"⚠️ Could not save: {type(e).__name__}: {e}. Close the spreadsheet if it is open."
 
 
-PREVIEW_HINT = "Click a frame in the table to see it here."
+PREVIEW_HINT = ("Click a frame to enlarge it here. Type a correction in the last column, then Save. "
+                "Sort with the box above or a column's menu.")
 
 
 def build_ui() -> gr.Blocks:
@@ -585,7 +594,8 @@ def build_ui() -> gr.Blocks:
                                 file_types=list(VIDEO_TYPES))
                 picked = gr.Dropdown(_input_videos(S["input_dir"]), multiselect=True, value=[],
                                      label="Or pick from your input folder",
-                                     info="The folder is set under Settings.")
+                                     info="The folder is set under Settings. The list updates when you open this page.")
+                refresh_in_btn = gr.Button("↻ Refresh list", size="sm")
             gr.Markdown("### What the display shows")
             with gr.Group():
                 mask = gr.Textbox(value=cfg0.format_mask, label="Reading format",
@@ -649,29 +659,29 @@ def build_ui() -> gr.Blocks:
                 gr.Markdown("Nothing to see here!")
                 to_scan_btn = gr.Button("Scan a video", variant="primary")
             with gr.Column(elem_classes=["off"]) as body_box:
-                rnote = gr.Markdown("", elem_classes=["note"])
-                with gr.Row():
+                with gr.Row(equal_height=True):
                     run_pick = gr.Dropdown([], label="Run", scale=4)
-                    only_flagged = gr.Checkbox(value=True, label="Flagged only", scale=1)
                     sort_by = gr.Dropdown(list(_SORT), value="t", label="Sort by", scale=2)
-                    reverse = gr.Checkbox(value=False, label="Reverse", scale=1)
-                count = gr.Markdown("")
-                gr.Markdown("Click a frame to enlarge it. Type a correction in the last column. "
-                            "Sort with the box above, or from a column's menu.")
+                    with gr.Column(scale=1, min_width=130):
+                        only_flagged = gr.Checkbox(value=True, label="Flagged only")
+                        reverse = gr.Checkbox(value=False, label="Reverse")
+                    with gr.Column(scale=2, min_width=200):
+                        save_corr_btn = gr.Button("Save corrections", variant="primary")
+                        refresh_rv_btn = gr.Button("↻ Refresh runs", size="sm")
+                with gr.Row(elem_classes=["counts"]):
+                    count = gr.Markdown("")
+                    corr_count = gr.Markdown("")
+                    saved_msg = gr.Markdown("")
                 with gr.Row():
                     with gr.Column(scale=3):
                         review_df = gr.Dataframe(
                             headers=["t", "Frame", "Model reading", "Conf", "Flags", "Correction"], value=[],
                             datatype=["str", "html", "str", "str", "html", "str"], type="array",
-                            static_columns=[0, 1, 2, 3, 4], interactive=True, max_height=620,
+                            static_columns=[0, 1, 2, 3, 4], interactive=True, max_height=560, elem_id="rtable",
                             column_count=(6, "fixed"),
-                            column_widths=["55px", "120px", "85px", "60px", "190px", "100px"], show_search="none")
-                    with gr.Column(scale=1, min_width=240):
+                            column_widths=["55px", "120px", "100px", "60px", "190px", "110px"], show_search="none")
+                    with gr.Column(scale=1, min_width=240, elem_classes=["sticky"]):
                         preview = gr.HTML(PREVIEW_HINT)
-                with gr.Row():
-                    corr_count = gr.Markdown("")
-                    save_corr_btn = gr.Button("Save corrections to spreadsheet", variant="primary")
-                saved_msg = gr.Markdown("")
         rv = gr.State(None)  # the shown run: folder, its rows, typed corrections
 
         # ---------------- Settings ----------------
@@ -725,10 +735,13 @@ def build_ui() -> gr.Blocks:
                    [gr.update(elem_classes=["nav", "on"] if k == i else ["nav"]) for k in range(3)]
 
         view = [only_flagged, sort_by, reverse]
-        review_outputs = [empty_box, body_box, rnote, run_pick, rv, review_df, count, corr_count, preview]
+        review_outputs = [empty_box, body_box, run_pick, rv, review_df, count, corr_count, preview]
         for i, b in enumerate(nav):
             b.click(lambda i=i: go(i), None, pages + nav, show_progress="hidden")
         nav[2].click(_open_review, [out_dir] + view, review_outputs, show_progress="hidden")
+        refresh_rv_btn.click(_open_review, [out_dir] + view, review_outputs, show_progress="hidden")
+        for b in (nav[0], to_scan_btn, back_btn, refresh_in_btn):
+            b.click(_refresh_inputs, [in_dir, picked], picked, show_progress="hidden")
         to_review_btn.click(lambda: go(2), None, pages + nav, show_progress="hidden")
         to_review_btn.click(_open_review, [out_dir] + view, review_outputs, show_progress="hidden")
         to_scan_btn.click(lambda: go(0), None, pages + nav, show_progress="hidden")
@@ -786,10 +799,31 @@ def build_ui() -> gr.Blocks:
     return demo
 
 
+# Gradio 6's table starts editing on a key press but creates the edit box after that key has gone by,
+# so "23.2" typed into a Correction cell became "3.2" (and "23.24.1" over an old value). Typing on a
+# cell that is not being edited starts it fresh with that key, as in a spreadsheet; double-click still
+# edits the old value.
+KEEP_FIRST_KEY = """
+document.addEventListener("keydown", e => {
+  const t = document.getElementById("rtable");
+  if (!t || !t.contains(e.target) || e.key.length !== 1 || e.ctrlKey || e.altKey || e.metaKey) return;
+  if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;  // already editing: the key lands normally
+  setTimeout(() => {
+    const box = document.activeElement;
+    if (!box || !t.contains(box) || !/^(INPUT|TEXTAREA)$/.test(box.tagName)) return;
+    const proto = box.tagName === "INPUT" ? HTMLInputElement.prototype : HTMLTextAreaElement.prototype;
+    Object.getOwnPropertyDescriptor(proto, "value").set.call(box, e.key);
+    box.dispatchEvent(new Event("input", {bubbles: true}));
+  }, 0);
+}, true);
+"""
+
+
 def launch(port: int = _PORT) -> None:
     """Start the server and return; launcher.py keeps the process alive while the window is open."""
-    dark = str(uistate.load_settings()["theme"] == "dark").lower()
+    # In <head>: Gradio 6 keeps launch(js=...) in its config but never runs it. The saved theme is
+    # applied through the window's address (launcher.py adds ?__theme=), Gradio's own switch.
+    head = f"<script>{KEEP_FIRST_KEY}</script>"
     build_ui().launch(server_name=_HOST, server_port=port, inbrowser=False, prevent_thread_lock=True,
-                      footer_links=[], theme=THEME, css=CSS,
-                      js=f"() => document.body.classList.toggle('dark', {dark})")
+                      footer_links=[], theme=THEME, css=CSS, head=head)
 

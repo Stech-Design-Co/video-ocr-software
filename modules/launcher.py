@@ -8,6 +8,7 @@ server answers. Without Edge the default browser opens instead and the app keeps
 """
 from __future__ import annotations
 
+import json
 import os
 import socket
 import subprocess
@@ -43,19 +44,31 @@ def _edge() -> str | None:
 
 
 def open_window(url: str) -> subprocess.Popen | None:
-    """The app window. Its own Edge profile, with background mode off, so its process ends with the window."""
+    """The app window. Its own Edge profile, with background mode off, so its process ends with the window.
+    InPrivate and sync off: otherwise Edge signs the profile in to the Windows account and syncs that
+    person's passwords, bookmarks and history into it."""
     edge = _edge()
     if edge is None:
         webbrowser.open(url)
         return None
-    return subprocess.Popen([edge, f"--app={url}", f"--user-data-dir={HOME / 'window'}", "--no-first-run",
-                             "--no-default-browser-check", "--disable-background-mode",
+    return subprocess.Popen([edge, f"--app={url}", f"--user-data-dir={HOME / 'window'}", "--inprivate",
+                             "--disable-sync", "--no-first-run", "--no-default-browser-check", "--disable-background-mode",
                              "--disable-features=msEdgeStartupBoost", "--window-size=1280,880"])
 
 
 def _error_box(text: str) -> None:
     import ctypes
     ctypes.windll.user32.MessageBoxW(None, text, "Video OCR", 0x10)
+
+
+def _app_url() -> str:
+    """The app's address with the saved light/dark theme (Gradio applies ?__theme= on load)."""
+    from runtime import APP_ROOT  # light: no Gradio import
+    try:
+        theme = json.loads((APP_ROOT / "ui_settings.json").read_text(encoding="utf-8")).get("theme", "dark")
+    except (OSError, ValueError, AttributeError):
+        theme = "dark"
+    return f"{URL}/?__theme={'light' if theme == 'light' else 'dark'}"
 
 
 def main() -> None:
@@ -65,12 +78,12 @@ def main() -> None:
     show = not os.environ.get("VIDEOOCR_NO_BROWSER")
     if _in_use():  # already running: just show it
         if show:
-            open_window(URL)
+            open_window(_app_url())
         return
     win = None
     if show:
         splash = HOME / "starting.html"
-        splash.write_text(SPLASH.replace("URL", URL), encoding="utf-8")
+        splash.write_text(SPLASH.replace("URL", _app_url()), encoding="utf-8")
         win = open_window(splash.as_uri())
     try:
         import app
