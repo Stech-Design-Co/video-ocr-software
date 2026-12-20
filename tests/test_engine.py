@@ -168,8 +168,8 @@ class ChatEngineTest(unittest.TestCase):
             ChatEngine("http://127.0.0.1:9/v1", "m", "p", retries=0, timeout=2).read(PNG)
 
     def test_json_answer_normalizes_downstream(self):
-        self.assertEqual(normalize('{"reading": "24.5"}'), ("24.5", False))
-        self.assertEqual(normalize('{"reading": "-3.5"}', "N.N", True), ("-3.5", False))
+        self.assertEqual(normalize('{"reading": "24.5"}'), ("24.5", None))
+        self.assertEqual(normalize('{"reading": "-3.5"}', "N.N", True), ("-3.5", None))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,120 @@
+"""uistate - what the GUI remembers and reads back: user settings, finished runs, corrections.
+
+No Gradio in here, so it runs under the standard-library tests. Corrections go in their own
+column of the run's spreadsheet; the model's reading columns are never touched (readings are
+evidence: a person corrects, the app never does).
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from openpyxl import load_workbook
+from openpyxl.styles import Font
+
+from config import Config
+from pipeline import _HEAD_FILL, _add_chart
+from runtime import APP_ROOT
+
+SETTINGS_FILE = APP_ROOT / "ui_settings.json"
+DEFAULTS = {"input_dir": "", "outputs_dir": Config().outputs_dir, "models_dir": Config().models_dir,
+            "theme": "dark", "live_open": True}
+
+
+def load_settings(path: Path = SETTINGS_FILE) -> dict:
+    """The saved settings over the defaults; a missing or broken file gives the defaults."""
+    try:
+        saved = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        saved = {}
+    if not isinstance(saved, dict):
+        saved = {}
+    return {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}}
+
+
+def save_settings(settings: dict, path: Path = SETTINGS_FILE) -> None:
+    Path(path).write_text(json.dumps({k: settings[k] for k in DEFAULTS if k in settings}, indent=2),
+                          encoding="utf-8")
+
+
+def sheet_of(run: Path) -> Path | None:
+    """The run's spreadsheet: the full one if there is one, else the PARTIAL one."""
+    sheets = [p for p in Path(run).glob("*.xlsx") if not p.name.startswith("~$")]
+    return min(sheets, key=lambda p: (p.stem.endswith("_PARTIAL"), p.name), default=None)
+
+
+def list_runs(root: Path) -> list[Path]:
+    """Run folders in the output folder (a spreadsheet plus all_frames/), newest first."""
+    runs = [d for d in Path(root).glob("*") if d.is_dir() and (d / "all_frames").is_dir() and sheet_of(d)]
+    return sorted(runs, key=lambda d: sheet_of(d).stat().st_mtime, reverse=True)
+
+
+def _text(v) -> str:
+    return "" if v is None else f"{v:g}" if isinstance(v, float) else str(v)
+
+
+def _reading(raw: str, parsed) -> str:
+    """The reading as the model wrote it ("24.0", not the float 24): the "reading" field of its JSON
+    reply, else the parsed value, else the raw reply as is."""
+    try:
+        return str(json.loads(raw)["reading"])
+    except (ValueError, TypeError, KeyError):
+        return _text(parsed) or raw
+
+
+def run_rows(run: Path) -> list[dict]:
+    """One dict per reading: t, frame (path), read, conf (float or None), flags, corr."""
+    wb = load_workbook(sheet_of(run), read_only=True, data_only=True)
+    try:
+        rows = list(wb.active.iter_rows(values_only=True))
+    finally:
+        wb.close()
+    head = list(rows[0]) if rows else []
+    at = lambda name, row: row[head.index(name)] if name in head and head.index(name) < len(row) else None
+    out = []
+    for r in rows[1:]:
+        if at("time_s", r) is None:
+            continue
+        conf = at("read_confidence", r)
+        out.append({
+            "t": int(at("time_s", r)),
+            "frame": Path(run) / "all_frames" / _text(at("frame", r)),
+            "read": _reading(_text(at("raw_reading", r)), at("parsed_value", r)),
+            "conf": conf if isinstance(conf, (int, float)) else None,
+            "flags": [f for f in _text(at("flag_reason", r)).split(";") if f],
+            "corr": _text(at("correction", r)),
+        })
+    return out
+
+
+def _cell_value(text: str):
+    """A typed correction as a number when it is one (so a sheet can chart or score it), else text."""
+    try:
+        return float(text)
+    except ValueError:
+        return text
+
+
+def save_corrections(run: Path, corrections: dict[int, str]) -> Path:
+    """Write `corrections` (time_s -> typed value) into the run sheet's own `correction` column.
+
+    A cleared box clears its cell. Every other column is left as it is.
+    """
+    path = sheet_of(run)
+    wb = load_workbook(path)
+    ws = wb.active
+    head = [c.value for c in ws[1]]
+    if "correction" in head:
+        col = head.index("correction") + 1
+    else:
+        col = len(head) + 1
+        ws.cell(1, col, "correction").font = Font(bold=True)
+        ws.cell(1, col).fill = _HEAD_FILL
+    tcol = head.index("time_s") + 1
+    for row in range(2, ws.max_row + 1):
+        text = corrections.get(int(ws.cell(row, tcol).value), "").strip()
+        ws.cell(row, col).value = _cell_value(text) if text else None
+    if ws.max_row > 1 and not ws._charts:  # openpyxl may not carry the chart over a reload
+        _add_chart(ws)
+    wb.save(path)
+    return path

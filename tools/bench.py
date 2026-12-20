@@ -8,6 +8,12 @@
 Each validated sheet row N s was read from the saved debug frame tNNNN_original.png, so every
 model sees exactly the image behind the hand-checked value. Results go to lab-data/bench/
 (git-ignored: they are measured readings). Greedy decoding, fixed seed, one server slot.
+
+--clean (with either form): frames are sampled from the video the way the app does it
+(sharpest frame per second, unfiltered) instead of the debug frames, which carry V6's reading
+in a banner. Results go to lab-data/bench-clean/.
+--masked: the same debug frames with the banner painted black (lab-data/bench-masked/), to test
+whether the models were reading V6's text.
 """
 from __future__ import annotations
 
@@ -32,7 +38,10 @@ from scorer import VALIDATED, load_sheet, score, validated_sheet
 
 ROOT = Path(__file__).resolve().parent.parent
 SERVER = ROOT / "runtime" / "llama" / "b13360" / "cuda" / "llama-server.exe"
-OUT = ROOT / "lab-data" / "bench"
+CLEAN = "--clean" in sys.argv
+MASKED = "--masked" in sys.argv
+OUT = ROOT / "lab-data" / ("bench-clean" if CLEAN else "bench-masked" if MASKED else "bench")
+BANNER_ROWS = 70  # V6 debug frames: reading/conf banner and "Candidates" line live in the top rows
 MODELS = LOCAL_MODELS  # name: (folder, weights, mmproj), shared with the app
 PROMPT = 'Read the number on the digital display. Answer as JSON: {"reading": "<number>"}.'
 GRAMMAR = 'root ::= "{\\"reading\\": \\"" "-"? [0-9]+ ("." [0-9]+)? "\\"}"'
@@ -55,6 +64,38 @@ def frames_for(video: Path) -> dict[int, Path]:
         if hits > best_hits:
             best, best_hits = frames, hits
     return {t: p for t, p in best.items() if sheet[t]["actual"] is not None}
+
+
+def clean_frames(video: Path) -> dict[int, Path]:
+    """{second: frame} sampled from the video by the app's own sampler (laplacian, unfiltered)."""
+    from pipeline import sample_frames
+    from config import Config
+    d = OUT / "frames" / video.name
+    if not d.exists():
+        tmp = d.with_name(d.name + ".partial")
+        tmp.mkdir(parents=True, exist_ok=True)
+        print(f"  sampling {video.name}", flush=True)
+        sample_frames(next(video.glob("*.mp4")), Config(filter_name="unfiltered"), tmp)
+        tmp.rename(d)
+    sheet = load_sheet(validated_sheet(video))
+    return {t: d / f"t{t:04d}.png" for t in sheet
+            if sheet[t]["actual"] is not None and (d / f"t{t:04d}.png").exists()}
+
+
+def masked_frames(video: Path) -> dict[int, Path]:
+    """The debug frames with V6's banner painted black, so the model sees only the display."""
+    import cv2
+    d = OUT / "frames" / video.name
+    d.mkdir(parents=True, exist_ok=True)
+    out = {}
+    for t, src in frames_for(video).items():
+        dst = d / f"t{t:04d}.png"
+        if not dst.exists():
+            im = cv2.imread(str(src))
+            im[:BANNER_ROWS] = 0
+            cv2.imwrite(str(dst), im)
+        out[t] = dst
+    return out
 
 
 def _post(port: int, path: str, body: dict | None = None):
@@ -114,7 +155,8 @@ def read_frame(port: int, img: Path) -> dict:
 
 def run(names: list[str], limit: int | None) -> None:
     videos = [d for d in sorted(VALIDATED.iterdir()) if d.is_dir() and not d.name.startswith("_")]
-    work = {v.name: sorted(frames_for(v).items())[:limit] for v in videos}
+    pick = clean_frames if CLEAN else masked_frames if MASKED else frames_for
+    work = {v.name: sorted(pick(v).items())[:limit] for v in videos}
     total = sum(map(len, work.values()))
     for name in names:
         print(f"\n== {name}: {total} frames over {len(work)} videos", flush=True)
@@ -165,9 +207,46 @@ def _calibrate(rows: list[tuple[float, bool]]) -> dict:
             "wrong": len(wrong), "auc": auc}
 
 
+NINES_CAP = 6  # p = 1.0 exactly (log-prob 0) is drawn as 0.999999
+
+
+def nines(p: float) -> float:
+    """-log10(1 - p): 0.9 -> 1, 0.99 -> 2, 0.999 -> 3. Spreads out confidences close to 1."""
+    return min(-math.log10(max(1 - p, 1e-12)), NINES_CAP)
+
+
+def plot_confusion(name: str, confusion: dict, zmin: float) -> None:
+    """3D scatter, one point per digit read: actual digit (x), digit read (y), confidence (z, log
+    scale in "nines"), jittered within each cell.
+    Green = right, red = misread. Every model's plot shares the z floor zmin so they compare."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    import random
+    rng = random.Random(0)  # fixed jitter: same plot every run
+    ax = plt.figure(figsize=(9, 7)).add_subplot(projection="3d")
+    for (read, actual), ps in confusion.items():
+        if not (read.isdigit() and actual.isdigit()):
+            continue
+        x, y, ok = int(actual), int(read), read == actual
+        ax.scatter([x + rng.uniform(-0.3, 0.3) for _ in ps], [y + rng.uniform(-0.3, 0.3) for _ in ps],
+                   [nines(q) for q in ps], s=6 if ok else 30, alpha=0.25 if ok else 1.0,
+                   color="tab:green" if ok else "tab:red", depthshade=False)
+    ticks = [k for k in range(NINES_CAP + 1) if k >= zmin]
+    ticks = [zmin] + ticks if zmin < ticks[0] - 0.3 else ticks
+    ax.set_zticks(ticks)
+    ax.set_zticklabels([f"{1 - 10 ** -k:.{max(math.ceil(k), 2)}f}" for k in ticks])
+    ax.set(xlabel="actual digit", ylabel="digit read", zlabel="confidence (log scale)",
+           zlim=(zmin, NINES_CAP + 0.3), xticks=range(10), yticks=range(10),
+           title=f"{name}: every digit read (red = misread)")
+    plt.savefig(OUT / f"{name}.confusion3d.png", dpi=120, bbox_inches="tight")
+    plt.close()
+
+
 def report() -> None:
     lines = ["# Bench report", ""]
-    for name in sorted(p.name for p in OUT.iterdir() if p.is_dir()):
+    confusions = {}
+    for name in sorted(p.name for p in OUT.iterdir() if p.is_dir() and p.name in MODELS):
         rows, per_video, confusion = [], [], defaultdict(list)
         wb = Workbook(); wb.remove(wb.active)
         for path in sorted((OUT / name).glob("*.jsonl")):
@@ -208,6 +287,13 @@ def report() -> None:
                 lines.append(f"- {ch} -> {w}: {len(ps)}, median p {statistics.median(ps):.3f}")
         lines.append("")
         wb.save(OUT / f"{name}.xlsx")
+        confusions[name] = confusion
+    lows = [q for c in confusions.values() for (r, a), ps in c.items() if r.isdigit() and a.isdigit()
+            for q in ps]
+    if lows:
+        zmin = max(nines(min(lows)) - 0.1, 0)  # a little below the lowest bar of any model
+        for name, confusion in confusions.items():
+            plot_confusion(name, confusion, zmin)
     (OUT / "report.md").write_text("\n".join(lines), encoding="utf-8")
     print("\n".join(lines))
 

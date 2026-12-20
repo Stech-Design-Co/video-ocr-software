@@ -58,7 +58,9 @@ class PipelineTests(unittest.TestCase):
         c = self.run_video(run_name="my run!")
         self.assertEqual(len({a.parent, b.parent, c.parent}), 3)
         self.assertTrue(all(p.is_file() for p in (a, b, c)))
-        self.assertIn("qwen-qwen3-vl-4b", a.parent.name)
+        self.assertIn("_qwen3.5-9b", a.parent.name)  # local mode: named after the local reader
+        self.cfg.backend = "endpoint"
+        self.assertIn("qwen-qwen3-vl-4b", self.run_video().parent.name)
         self.assertTrue(c.parent.name.endswith("_my-run"))
         self.assertTrue(a.parent.name.startswith("clip_"))
 

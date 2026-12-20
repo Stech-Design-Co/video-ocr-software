@@ -32,17 +32,17 @@ from openpyxl.formatting.rule import ColorScaleRule
 from openpyxl.styles import Font, PatternFill
 
 from config import Config, FilterParams
-from config import LOCAL_MODELS
 from engine import Engine, ChatEngine, ReadResult
-from runtime import APP_ROOT, LlamaServer
+from runtime import LlamaServer
 from validation import FrameValidation, validate
+from models import model_files
 
 # Project root = the modules/ directory's parent (the repo root). Output paths resolve against
 # this so results land in Outputs/ at the repo root regardless of where the script is launched.
 _ROOT = Path(__file__).resolve().parent.parent
 
 
-_SERVER: LlamaServer | None = None  # the one bundled server, kept loaded between runs
+_SERVER: LlamaServer | None = None  # the one bundled server; the app stops it after each scan
 
 
 def make_engine(cfg: Config, role: str) -> ChatEngine:
@@ -51,12 +51,13 @@ def make_engine(cfg: Config, role: str) -> ChatEngine:
     global _SERVER
     if cfg.backend == "local":
         name = cfg.local_reader if role == "reader" else cfg.local_judge
-        folder, weights, mmproj = LOCAL_MODELS[name]
-        d = Path(cfg.models_dir)
-        d = (d if d.is_absolute() else APP_ROOT / d) / folder
+        weights, mmproj = model_files(cfg.models_dir, name)
+        if not (weights.is_file() and mmproj.is_file()):
+            raise FileNotFoundError(f"Model {name} is not in {weights.parent.parent}; "
+                                    "download it under Models > Model manager.")
         if _SERVER is None:
             _SERVER = LlamaServer(_outputs_root(cfg) / "_logs")
-        url = _SERVER.start(d / weights, d / mmproj, name)
+        url = _SERVER.start(weights, mmproj, name)
         return ChatEngine(url, name, cfg.system_prompt, cfg.temperature, cfg.top_k, structured="grammar")
     model = cfg.backend_model_id if role == "reader" else cfg.judge_model_id
     return ChatEngine(cfg.base_url, model, cfg.system_prompt, cfg.temperature, cfg.top_k,
@@ -198,7 +199,8 @@ def intake(
     video_path = Path(video_path)
     if not video_path.is_file():
         raise FileNotFoundError(f"Video not found: {video_path}")
-    name = f"{video_path.stem}_{datetime.now():%Y%m%d-%H%M%S}_{_safe(cfg.backend_model_id)}"
+    model = cfg.local_reader if cfg.backend == "local" else cfg.backend_model_id
+    name = f"{video_path.stem}_{datetime.now():%Y%m%d-%H%M%S}_{_safe(model)}"
     if run_name and _safe(run_name):
         name += f"_{_safe(run_name)}"
     root = _outputs_root(cfg)
@@ -359,6 +361,24 @@ _FLAG_FILL = PatternFill("solid", fgColor="FFC7CE")
 _HEAD_FILL = PatternFill("solid", fgColor="D9E1F2")
 
 
+def _add_chart(ws) -> None:
+    """The readings-over-time chart: parsed values as a line, flagged ones as red markers."""
+    n = ws.max_row
+    col = EXCEL_HEADERS.index("read_confidence") + 1
+    chart = LineChart()
+    chart.title, chart.x_axis.title, chart.y_axis.title = "Readings over time", "time_s", "reading"
+    chart.add_data(Reference(ws, min_col=5, min_row=1, max_row=n), titles_from_data=True)
+    chart.add_data(Reference(ws, min_col=col + 1, min_row=1, max_row=n), titles_from_data=True)
+    chart.set_categories(Reference(ws, min_col=1, min_row=2, max_row=n))
+    chart.series[1].marker.symbol = "circle"
+    chart.series[1].marker.size = 8
+    chart.series[1].marker.graphicalProperties.solidFill = "C00000"
+    chart.series[1].graphicalProperties.line.noFill = True  # markers only
+    chart.x_axis.delete = chart.y_axis.delete = False
+    chart.width, chart.height = 24, 11
+    ws.add_chart(chart, f"{ws.cell(1, col + 3).column_letter}2")
+
+
 def write_excel(
     video_name: str,
     frames: list[SampledFrame],
@@ -410,18 +430,7 @@ def write_excel(
         ws.conditional_formatting.add(f"{letter}2:{letter}{n}", ColorScaleRule(
             start_type="num", start_value=0.5, start_color="F8696B",
             end_type="num", end_value=1, end_color="63BE7B"))
-        chart = LineChart()
-        chart.title, chart.x_axis.title, chart.y_axis.title = "Readings over time", "time_s", "reading"
-        chart.add_data(Reference(ws, min_col=5, min_row=1, max_row=n), titles_from_data=True)
-        chart.add_data(Reference(ws, min_col=col + 1, min_row=1, max_row=n), titles_from_data=True)
-        chart.set_categories(Reference(ws, min_col=1, min_row=2, max_row=n))
-        chart.series[1].marker.symbol = "circle"
-        chart.series[1].marker.size = 8
-        chart.series[1].marker.graphicalProperties.solidFill = "C00000"
-        chart.series[1].graphicalProperties.line.noFill = True  # markers only
-        chart.x_axis.delete = chart.y_axis.delete = False
-        chart.width, chart.height = 24, 11
-        ws.add_chart(chart, f"{ws.cell(1, col + 3).column_letter}2")
+        _add_chart(ws)
     out_path = Path(out_path)
     out_path.parent.mkdir(parents=True, exist_ok=True)
     wb.save(out_path)
@@ -541,6 +550,9 @@ def _write_settings_header(path: Path, video_path: Path, cfg: Config) -> None:
         f"system_prompt: {cfg.system_prompt}",
         "",
         "[connection]",
+        f"backend: {cfg.backend}",
+        f"local_reader: {cfg.local_reader}",
+        f"local_judge: {cfg.local_judge}",
         f"base_url: {cfg.base_url}",
         f"backend_model_id: {cfg.backend_model_id}",
         f"judge_model_id: {cfg.judge_model_id}",

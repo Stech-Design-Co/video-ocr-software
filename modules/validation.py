@@ -17,7 +17,7 @@ import re
 import statistics
 from dataclasses import dataclass, field
 
-from config import Config
+from config import CONFIDENCE_CUTOFFS, Config
 from engine import ReadResult
 
 
@@ -30,51 +30,63 @@ def _parse_mask(mask: str) -> tuple[int, int]:
     return mask.count("N"), 0
 
 
+NUMBER = re.compile(r"(?:-\s*)?\d+\.?\d*")  # "- 24.5" keeps its sign
+
+
 def normalize(
     raw_text: str, mask: str = "NN.N", allow_negative: bool = False
-) -> tuple[str | None, bool]:
+) -> tuple[str | None, str | None]:
     """Normalize raw model output to the mask.
 
-    Returns (value, inserted):
-      value    - normalized numeric string matching the mask, or None if it
-                 cannot be normalized (the caller flags None).
-      inserted - True if a missing decimal point was inserted (caller flags it).
+    Returns (value, note):
+      value - normalized numeric string matching the mask, or None if it
+              cannot be normalized (the caller flags None).
+      note  - None, or why the text was changed: "decimal_inserted" or
+              "trailing_zero". The caller flags any note.
 
     Rules:
       - Clean: comma -> dot, then extract the first numeric token.
       - A decimal point that IS present is NEVER relocated; the value must
-        already fit the mask exactly, else -> None.
+        already fit the mask, else -> None ("24." -> None).
+      - Extra decimals that are all zeros are dropped ("24.50" -> 24.5): same
+        number, but flagged.
       - With no point and a digit count equal to the mask total, insert the
-        point at the mask boundary -> value, inserted=True.
-      - Anything else -> None. Negatives only when allow_negative.
+        point at the mask boundary -> "decimal_inserted".
+      - Anything else -> None. A minus sign (also "- 24.5") is kept when
+        allow_negative, else -> None: never silently dropped.
     """
     int_digits, dec_digits = _parse_mask(mask)
     s = (raw_text or "").strip().replace(",", ".")
-    match = re.search(r"-?\d+\.?\d*", s)
+    match = NUMBER.search(s)
     if not match:
-        return None, False
+        return None, None
 
     token = match.group(0)
     negative = token.startswith("-")
     if negative and not allow_negative:
-        return None, False
+        return None, None
     sign = "-" if negative else ""
-    body = token[1:] if negative else token
+    body = token.lstrip("-").strip()
 
     if "." in body:
         left, _, right = body.partition(".")
         # Never relocate an existing point - it must already fit the mask.
-        if left and right and len(left) == int_digits and len(right) == dec_digits:
-            return sign + left + "." + right, False
-        return None, False
+        if not (left and right and len(left) == int_digits):
+            return None, None
+        if len(right) == dec_digits:
+            return sign + left + "." + right, None
+        if len(right) > dec_digits and set(right[dec_digits:]) == {"0"}:
+            kept = right[:dec_digits]
+            return sign + left + ("." + kept if kept else ""), "trailing_zero"
+        return None, None
 
     # No point present.
     digits = body
     if dec_digits > 0 and len(digits) == int_digits + dec_digits:
-        return sign + digits[:int_digits] + "." + digits[int_digits:], True
+        return sign + digits[:int_digits] + "." + digits[int_digits:], "decimal_inserted"
     if dec_digits == 0 and len(digits) == int_digits:
-        return sign + digits, False
-    return None, False
+        return sign + digits, None
+    return None, None
 
 
 # --------------------------------------------------------------------------
@@ -151,14 +163,15 @@ def validate(
     """
     v = cfg.validation
     mask, neg = cfg.format_mask, cfg.allow_negative
+    cutoff = CONFIDENCE_CUTOFFS.get(cfg.local_reader) if cfg.backend == "local" else None
 
     # Always-on parse -> parsed_value for every row.
     parsed: list[str | None] = []
-    inserted: list[bool] = []
+    notes: list[str | None] = []
     for r in backend_results:
-        val, ins = normalize(r.raw_text, mask, neg)
+        val, note = normalize(r.raw_text, mask, neg)
         parsed.append(val)
-        inserted.append(ins)
+        notes.append(note)
 
     out = [FrameValidation(parsed_value=parsed[i]) for i in range(len(backend_results))]
     if not v.enabled:
@@ -177,11 +190,15 @@ def validate(
             if val is None:
                 fv.format_check = "fail"
                 fv.flag_reasons.append("format_fail")
-            elif inserted[i]:
-                fv.format_check = "inserted"
-                fv.flag_reasons.append("decimal_inserted")
+            elif notes[i]:
+                fv.format_check = "inserted" if notes[i] == "decimal_inserted" else "trimmed"
+                fv.flag_reasons.append(notes[i])
             else:
                 fv.format_check = "OK"
+
+        conf = backend_results[i].confidence
+        if cutoff is not None and conf is not None and conf < cutoff:
+            fv.flag_reasons.append("low_confidence")
 
         if v.range_check:
             if val is None:

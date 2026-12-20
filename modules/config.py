@@ -30,6 +30,16 @@ LOCAL_MODELS = {
                     "mmproj-Qwen3VL-8B-Instruct-Q8_0.gguf"),
     "glm-4.6v-flash": ("GLM-4.6V-Flash-GGUF", "GLM-4.6V-Flash-Q4_K_M.gguf", "mmproj-GLM-4.6V-Flash-Q8_0.gguf"),
 }
+# Where the model manager downloads them: name -> (Hugging Face repo, pinned commit).
+# Pinned so a re-download gets the exact files the bench calibrated.
+MODEL_SOURCES = {
+    "qwen3.5-9b": ("unsloth/Qwen3.5-9B-GGUF", "3885219b6810b007914f3a7950a8d1b469d598a5"),
+    "qwen3-vl-8b": ("Qwen/Qwen3-VL-8B-Instruct-GGUF", "f982a07559d4a2f6c8744d840bf6fccab30eea96"),
+    "glm-4.6v-flash": ("ggml-org/GLM-4.6V-Flash-GGUF", "8166025cb5d128bdeec59e03d624e5bf07295139"),
+}
+# Flag a local read whose confidence is below this. From the masked bench (tools/bench.py).
+# Models left out read at ~1.0 even when wrong, so only the judge can catch their misreads.
+CONFIDENCE_CUTOFFS = {"qwen3.5-9b": 0.9}
 Interpolation = Literal["nearest", "linear", "cubic"]
 AdaptiveMethod = Literal["mean", "gaussian"]
 
@@ -84,7 +94,7 @@ class Config:
     sampling_method: SamplingMethod = "laplacian"
 
     # --- filtering ---
-    filter_name: FilterName = "greyscale"
+    filter_name: FilterName = "unfiltered"  # the bench calibrated confidence on unfiltered frames
     filter_params: FilterParams = field(default_factory=FilterParams)
 
     # --- reading / format ---

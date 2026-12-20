@@ -1,0 +1,30 @@
+# PyInstaller onedir build: python -m PyInstaller VideoOCR.spec --noconfirm
+# Output: dist/VideoOCR/VideoOCR.exe, with runtime/ (llama-server) beside it. Models stay outside.
+import shutil
+from pathlib import Path
+
+from PyInstaller.utils.hooks import collect_all
+
+datas, binaries, hidden = [], [], []
+for pkg in ("gradio", "gradio_client", "safehttpx", "groovy", "huggingface_hub"):  # hub: imported lazily by models.download
+    d, b, h = collect_all(pkg)
+    datas += d; binaries += b; hidden += h
+
+a = Analysis(
+    ["modules/app.py"],
+    pathex=["modules"],
+    datas=datas,
+    binaries=binaries,
+    hiddenimports=hidden,
+    # bench-only or unused; torch/paddle/transformers get pulled in by optional imports (+3.6 GB)
+    excludes=["matplotlib", "tkinter", "torch", "torchvision", "torchaudio", "paddle",
+              "paddleocr", "transformers", "tensorboard", "tensorflow"],
+    module_collection_mode={"gradio": "py"},  # gradio reads its own source at runtime
+)
+pyz = PYZ(a.pure)
+exe = EXE(pyz, a.scripts, [], exclude_binaries=True, name="VideoOCR", console=True)
+COLLECT(exe, a.binaries, a.datas, name="VideoOCR")
+
+out = Path(DISTPATH) / "VideoOCR" / "runtime"
+shutil.rmtree(out, ignore_errors=True)
+shutil.copytree("runtime", out, ignore=shutil.ignore_patterns("_zips"))

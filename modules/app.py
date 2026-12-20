@@ -1,42 +1,65 @@
 """app - thin Gradio GUI over the interfacing module.
 
-Collects a video and settings, hands off to process_video, shows progress, and
-offers the Excel download. Contains NO processing logic of its own (HARD RULE
-#7) - it only builds a Config from the widgets and calls the orchestrator.
+Collects videos and settings, hands off to process_video, shows progress, lets a person review
+the readings next to their frames and type corrections. Contains NO processing logic of its own
+(HARD RULE #7) - it only builds a Config from the widgets and calls the orchestrator. What it
+remembers and reads back (settings file, run listing, corrections) lives in uistate.py.
 
-Progress is shown as ONE static text bar in the Status box, refreshed only when
-a frame actually completes (event-driven via a queue). There is deliberately no
-animated `gr.Progress` widget and `show_progress="hidden"` on every event - an
-earlier version's animated bar painted an overlay on every output box, flickered,
-and hammered the iGPU (which slowed the dGPU model reads).
+Pages (sidebar): Scan a video, Live progress, Review results; Settings from the sidebar footer.
+Design: design/ui-mock.html.
+
+Progress is shown as ONE static bar, refreshed only when a frame actually completes (event-driven
+via a queue). There is deliberately no animated `gr.Progress` widget and `show_progress="hidden"`
+on every event - an earlier version's animated bar painted an overlay on every output box,
+flickered, and hammered the iGPU (which slowed the dGPU model reads).
 """
 
 # Launch the GUI. Open the printed URL in a browser:
-#   http://127.0.0.1:7860
+#   http://127.0.0.1:7860     (VIDEOOCR_PORT changes the port)
 # On launch: if a server is already on that port it is reused (no second launch);
 # otherwise the server starts and your default browser opens. (See __main__.)
 
 from __future__ import annotations
 
+import base64
+import functools
+import html
+import os
 import queue
+import re
 import socket
+import subprocess
 import threading
 import time
+from pathlib import Path
 
+import cv2
 import gradio as gr
+import numpy as np
 
 from config import LOCAL_MODELS, Config
+import models
+import pipeline
+import runtime
+import uistate
 from pipeline import process_video, finalize_partial, check_gpu, Cancelled, _fmt_hms
+
+VERSION = "v9.5.0"
 
 # Module-level coordination (single local user, one run at a time).
 _SWAP = threading.Event()        # manual judge-swap gate
 _CANCEL = threading.Event()      # cancel flag for the active run
 _PARTIAL: dict[str, object] = {"val": None}  # last cancelled run's PartialRun
+_SESSION: dict[str, object] = {"run": None}  # run folder (Path) of this session's latest scan
 _SENTINEL = object()             # "worker finished" marker on the queue
 
-FILTERS = ["unfiltered", "greyscale", "contrast", "black_and_white", "adaptive"]
+PAGES = ["Scan a video", "Live progress", "Review results"]
+VIDEO_TYPES = (".mp4", ".mov", ".avi", ".mkv")
+SAMPLING = [("Sharpest frame in each second", "laplacian"), ("First frame in each second", "first_frame")]
+FILTERS = [("None (recommended)", "unfiltered"), ("Greyscale", "greyscale"), ("Contrast boost", "contrast"),
+           ("Black and white", "black_and_white"), ("Adaptive threshold", "adaptive")]
 
-# Friendly stage labels for the status bar.
+# Friendly stage labels for the status line.
 _STAGE_LABEL = {
     "starting": "Starting…",
     "sampling": "Sampling…",
@@ -45,27 +68,84 @@ _STAGE_LABEL = {
     "validating": "Validating…",
 }
 
-_HOST, _PORT = "127.0.0.1", 7860
+_HOST, _PORT = "127.0.0.1", int(os.environ.get("VIDEOOCR_PORT", 7860))
+
+# Palette (dark): background #191919, cards #1F1F1F, lighter grey #303030, blue #517DD9 (actions,
+# progress, corrections), yellow #E9B545 (flags), red #C24944 (cancel, remove, missing).
+CSS = """
+:root, .dark { --color-accent:#517DD9; --button-primary-background-fill:#517DD9;
+  --button-primary-background-fill-hover:#6890E6; --button-primary-border-color:#517DD9;
+  --button-primary-text-color:#fff; --checkbox-background-color-selected:#517DD9;
+  --checkbox-border-color-selected:#517DD9; --slider-color:#517DD9; --color-accent-soft:rgba(81,125,217,.16);
+  --button-cancel-background-fill:#C24944; --button-cancel-background-fill-hover:#D25A55;
+  --button-cancel-border-color:#C24944; --button-cancel-text-color:#fff; }
+.dark { --body-background-fill:#191919; --background-fill-primary:#1F1F1F; --background-fill-secondary:#191919;
+  --block-background-fill:#1F1F1F; --panel-background-fill:#1F1F1F; --block-border-color:#303030;
+  --border-color-primary:#303030; --input-background-fill:#303030; --input-border-color:#303030;
+  --input-background-fill-focus:#303030; --button-secondary-background-fill:#303030;
+  --button-secondary-background-fill-hover:#3A3A3A; --button-secondary-border-color:#303030;
+  --button-secondary-text-color:#ECECEC; --body-text-color:#ECECEC; --body-text-color-subdued:#9A9A9A;
+  --table-odd-background-fill:#1F1F1F; --table-even-background-fill:#1F1F1F; --table-border-color:#303030;
+  --neutral-800:#303030; --neutral-700:#303030; }
+.nav { justify-content:flex-start !important; text-align:left; background:transparent !important;
+  border:none !important; box-shadow:none !important; color:var(--body-text-color-subdued) !important; }
+.nav.on { background:var(--input-background-fill) !important; color:var(--body-text-color) !important; font-weight:600; }
+.sidebar-content { height:100%; display:flex; flex-direction:column; }
+.sidebar-content > .column { flex:1; }
+.foot { flex-grow:0 !important; margin-top:auto !important; font-size:12px; color:var(--body-text-color-subdued); }
+.ver { font-size:11px; color:var(--body-text-color-subdued); }
+.dtext { font-size:13px; color:var(--body-text-color-subdued); margin-bottom:6px; }
+.bar { height:8px; background:var(--input-background-fill); border-radius:4px; overflow:hidden; margin-bottom:12px; }
+.bar div { height:100%; background:#517DD9; }
+.stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+.stat { background:var(--input-background-fill); border-radius:6px; padding:10px; }
+.stat b { display:block; font-size:20px; } .stat b.fl { color:#E9B545; }
+.tag { display:inline-block; font-size:11px; padding:1px 6px; border-radius:4px; color:#E9B545;
+  border:1px solid #E9B545; margin:1px; }
+.tag.no { color:#C24944; border-color:#C24944; }
+/* Pages and boxes hide with this class, not visible=: see _box. */
+.off { display:none !important; }
+.empty { text-align:center; padding:50px 20px; align-items:center; }
+.empty p { font-size:20px !important; }
+.empty button { width:auto !important; flex-grow:0 !important; padding:8px 28px; }
+.note { color:#517DD9; }
+.big img { max-width:100%; border-radius:4px; }
+"""
+# System fonts (no web font: the app works offline).
+THEME = gr.themes.Base(font=[gr.themes.Font("Segoe UI"), gr.themes.Font("system-ui"), gr.themes.Font("sans-serif")],
+                       font_mono=[gr.themes.Font("Consolas"), gr.themes.Font("monospace")])
 
 
-def _bar(stage_label: str, cur: int, total: int, elapsed: float) -> str:
-    """One static (non-animated) text progress bar for the Status box."""
-    total = max(0, int(total))
-    cur = max(0, int(cur))
-    pct = min(1.0, cur / total) if total else 0.0
-    filled = int(round(pct * 20))
-    track = "█" * filled + "░" * (20 - filled)
-    return f"{stage_label}  [{track}]  {int(pct * 100)}%   {cur}/{total}   |   {_fmt_hms(elapsed)}"
+def _dash(text: str, pct: float = 0.0, read: int = 0, flagged: int = 0, low: str = "-") -> str:
+    """Status line, progress bar and the three counts, as one static block."""
+    return (f'<div class="dtext">{html.escape(text)}</div>'
+            f'<div class="bar"><div style="width:{min(1.0, pct) * 100:.0f}%"></div></div>'
+            f'<div class="stats"><div class="stat">Read<b>{read}</b></div>'
+            f'<div class="stat">Flagged<b class="fl">{flagged}</b></div>'
+            f'<div class="stat">Lowest confidence<b>{low}</b></div></div>')
+
+
+def _mmss(t: int) -> str:
+    return f"{t // 60:02d}:{t % 60:02d}"
+
+
+def _secs(text: str) -> int:
+    m, s = str(text).split(":")
+    return int(m) * 60 + int(s)
+
+
+def _chips(flags: list[str]) -> str:
+    return "".join(f'<span class="tag">{html.escape(f)}</span>' for f in flags)
 
 
 def _build_config(
-    samples_per_second, sampling_method, filter_name, format_mask, allow_negative,
-    system_prompt, val_enabled, format_check, range_check, temporal_check, judge,
-    range_min, range_max, temporal_window, temporal_cutoff, judge_swap_mode,
-    base_url, backend_model_id, judge_model_id,
-    backend, local_reader, local_judge, models_dir, api_key,
+    format_mask, allow_negative, val_enabled, format_check, judge, temporal_check, range_check,
+    range_min, range_max, temporal_window, temporal_cutoff, local_reader, local_judge,
+    samples_per_second, sampling_method, filter_name, system_prompt,
+    remote, base_url, backend_model_id, judge_model_id, api_key, judge_swap_mode,
+    outputs_dir, models_dir,
 ) -> Config:
-    """Map the widget values onto an explicit Config (HARD RULE #5)."""
+    """Map the widget values onto an explicit Config (HARD RULE #5). Same order as `settings` in build_ui."""
     cfg = Config()
     cfg.samples_per_second = float(samples_per_second)
     cfg.sampling_method = sampling_method
@@ -76,10 +156,11 @@ def _build_config(
     cfg.base_url = base_url
     cfg.backend_model_id = backend_model_id
     cfg.judge_model_id = judge_model_id
-    cfg.backend = backend
+    cfg.backend = "endpoint" if remote else "local"
     cfg.local_reader = local_reader
     cfg.local_judge = local_judge
     cfg.models_dir = models_dir
+    cfg.outputs_dir = outputs_dir
     cfg.api_key = api_key
     v = cfg.validation
     v.enabled = bool(val_enabled)
@@ -95,28 +176,48 @@ def _build_config(
     return cfg
 
 
-def _run(video, *settings):
-    """Run the pipeline in a worker thread, streaming status to the UI.
+def _input_videos(in_dir: str) -> list[str]:
+    """Video files in the input folder, for the 'pick from your input folder' box."""
+    d = Path(in_dir) if in_dir else None
+    return sorted(p.name for p in d.iterdir() if p.suffix.lower() in VIDEO_TYPES) if d and d.is_dir() else []
 
-    Yields (status, console, flagged, excel_file, continue_btn, cancel_btn,
-    discard_btn, save_btn, run_btn). The worker runs process_video; progress
-    events arrive on a queue and the generator yields once per event (no timer,
-    no animated widget). On cancellation the Discard / Save-partial buttons appear.
+
+def _videos(files, picked, in_dir) -> list[Path]:
+    """Uploaded files plus ones picked from the input folder, each once, in order."""
+    vids = [Path(f) for f in files or []] + [Path(in_dir) / n for n in picked or []]
+    return list(dict.fromkeys(vids))
+
+
+def _live_rows(run: Path) -> tuple[list[list], str]:
+    """Rows for the live table (t, reading, confidence, flags) and the lowest confidence."""
+    rows = uistate.run_rows(run)
+    confs = [r["conf"] for r in rows if r["conf"] is not None]
+    return ([[_mmss(r["t"]), r["read"], "N/A" if r["conf"] is None else f"{r['conf']:.3f}", "; ".join(r["flags"])]
+             for r in rows], f"{min(confs):.2f}" if confs else "-")
+
+
+def _run(files, picked, in_dir, *settings):
+    """Run the pipeline over each video in turn in a worker thread, streaming status to the UI.
+
+    Yields (dash, live table, log, continue_btn, cancel_btn, discard_btn, save_btn, start_btn).
+    The worker runs process_video; progress events arrive on a queue and the generator yields
+    once per event (no timer, no animated widget). On cancellation the Discard / Save-partial
+    buttons appear and the videos still waiting are dropped.
     """
-    hide = gr.update(visible=False)
+    hide = gr.update(visible="hidden")
     show = gr.update(visible=True)
-    cancel_live = gr.update(visible=True, interactive=True, value="Cancel Job")
-    run_off = gr.update(interactive=False)
-    run_on = gr.update(interactive=True)
+    cancel_live = gr.update(visible=True, interactive=True, value="Cancel")
+    start_off = gr.update(interactive=False)
+    start_on = gr.update(interactive=True)
 
-    if not video:
-        yield ("No video selected.", "", "**Flagged:** 0", None,
-               hide, hide, hide, hide, run_on)
+    vids = _videos(files, picked, in_dir)
+    if not vids:
+        yield (_dash("No video selected. Go to Scan a video and add one."), gr.update(), "",
+               hide, hide, hide, hide, start_on)
         return
 
     cfg = _build_config(*settings)
-    state = {"flagged": 0, "log": [], "out": None, "error": None,
-             "cancelled": False}
+    state = {"flagged": 0, "log": [], "out": None, "error": None, "cancelled": False, "name": "", "i": 0}
     q: "queue.Queue" = queue.Queue()
     _SWAP.clear()
     _CANCEL.clear()
@@ -127,10 +228,10 @@ def _run(video, *settings):
 
     def log_cb(line):
         state["log"].append(line)
-        q.put(("__log__", 0, 0))  # wake the generator so the console refreshes
+        q.put(("__log__", 0, 0))  # wake the generator so the log refreshes
 
     def flag_cb(n):
-        state["flagged"] = n
+        state["flagged"] += n
 
     def manual_gate():
         q.put(("__await_swap__", 0, 0))
@@ -139,21 +240,29 @@ def _run(video, *settings):
 
     def worker():
         try:
-            state["out"] = str(process_video(
-                video, cfg, on_manual_swap=manual_gate, progress=prog,
-                on_flagged=flag_cb, log=log_cb, cancel=_CANCEL))
+            for i, video in enumerate(vids, start=1):
+                state["i"], state["name"] = i, video.name
+                state["out"] = str(process_video(
+                    video, cfg, on_manual_swap=manual_gate, progress=prog,
+                    on_flagged=flag_cb, log=log_cb, cancel=_CANCEL))
+                _SESSION["run"] = Path(state["out"]).parent
         except Cancelled as c:
             _PARTIAL["val"] = c.partial
+            _SESSION["run"] = c.partial.base if c.partial else _SESSION["run"]
             state["cancelled"] = True
         except Exception as exc:  # surface failures loudly (HARD RULE #4)
             state["error"] = f"{type(exc).__name__}: {exc}"
         finally:
+            if pipeline._SERVER is not None:
+                pipeline._SERVER.stop()  # free the VRAM while idle; the next scan loads the reader anyway
             q.put(_SENTINEL)
 
     threading.Thread(target=worker, daemon=True).start()
+    yield (_dash(f"Starting: loading the model for {vids[0].name}…"), gr.update(value=[]), "",
+           hide, cancel_live, hide, hide, start_off)
 
     start = time.time()
-    cur = total = 0
+    cur = total = read = 0
     stage_label = "Starting…"
     await_swap = False
     done = False
@@ -174,39 +283,41 @@ def _run(video, *settings):
         if progs:
             st, cur, total = progs[-1]
             stage_label = _STAGE_LABEL.get(st, st)
+            read = cur if st == "reading" else read
             await_swap = False              # real progress resumed
         if done:
             break
-        elapsed = time.time() - start
+        where = f"{state['name']} ({state['i']} of {len(vids)})  ·  "
         console = "\n".join(state["log"])
-        flag_md = f"**Flagged:** {state['flagged']}"
         if await_swap:
-            yield ("Back-end pass complete. Load the judge model in "
-                   "LM Studio, then click Continue.", console, flag_md, None,
-                   show, cancel_live, hide, hide, run_off)
+            yield (_dash(where + "Back-end pass complete. Load the second-opinion model on the "
+                        "server, then click Continue.", 1.0, read, state["flagged"]), gr.update(), console,
+                   show, cancel_live, hide, hide, start_off)
         else:
-            yield (_bar(stage_label, cur, total, elapsed), console, flag_md, None,
-                   hide, cancel_live, hide, hide, run_off)
+            elapsed = _fmt_hms(time.time() - start)
+            yield (_dash(f"{where}{stage_label} {cur} of {total}  ·  {elapsed}",
+                         cur / total if total else 0.0, read, state["flagged"]), gr.update(), console,
+                   hide, cancel_live, hide, hide, start_off)
 
     # --- terminal states ---
     elapsed = time.time() - start
     console = "\n".join(state["log"])
-    flag_md = f"**Flagged:** {state['flagged']}"
     if state["cancelled"]:
-        yield ("Cancelled. Keep the partial results, or discard?",
-               console, flag_md, None, hide, hide, show, show, run_on)
+        yield (_dash("Cancelled. Keep the partial results, or discard them?", 0, read, state["flagged"]),
+               gr.update(), console, hide, hide, show, show, start_on)
     elif state["error"]:
-        yield (f"ERROR - {state['error']}", console, flag_md, None,
-               hide, hide, hide, hide, run_on)
+        yield (_dash(f"ERROR - {state['error']}", 0, read, state["flagged"]), gr.update(), console,
+               hide, hide, hide, hide, start_on)
     else:
-        yield (f"Done in {_fmt_hms(elapsed)}.", console, flag_md, state["out"],
-               hide, hide, hide, hide, run_on)
+        rows, low = _live_rows(Path(state["out"]).parent)
+        yield (_dash(f"Done in {_fmt_hms(elapsed)}.", 1.0, len(rows), state["flagged"], low),
+               gr.update(value=rows), console, hide, hide, hide, hide, start_on)
 
 
 def _continue():
     """Signal the blocked judge-swap gate to proceed."""
     _SWAP.set()
-    return gr.update(visible=False)
+    return gr.update(visible="hidden")
 
 
 def _cancel():
@@ -219,27 +330,61 @@ def _cancel():
 def _discard():
     """Drop the cancelled run's partial results - no spreadsheet."""
     _PARTIAL["val"] = None
-    return ("Cancelled - discarded. No spreadsheet written.", None,
-            gr.update(visible=False), gr.update(visible=False))
+    return ("Discarded. No spreadsheet written.", gr.update(visible="hidden"), gr.update(visible="hidden"))
 
 
 def _save_partial():
     """Write a clearly-stamped PARTIAL Excel from the cancelled run."""
     p = _PARTIAL["val"]
     if p is None:
-        return ("Nothing to save.", None,
-                gr.update(visible=False), gr.update(visible=False))
+        return "Nothing to save.", gr.update(visible="hidden"), gr.update(visible="hidden")
     try:
-        out = str(finalize_partial(p))
-        msg = f"Saved PARTIAL results -> {out}"
+        msg = f"Saved PARTIAL results -> {finalize_partial(p)}"
     except Exception as e:  # fail loud
-        out, msg = None, f"ERROR saving partial: {type(e).__name__}: {e}"
+        msg = f"ERROR saving partial: {type(e).__name__}: {e}"
     _PARTIAL["val"] = None
-    return (msg, out, gr.update(visible=False), gr.update(visible=False))
+    return msg, gr.update(visible="hidden"), gr.update(visible="hidden")
+
+
+def _open(what: str):
+    """Open this session's latest run folder, or its spreadsheet, in Windows (this is a desktop app)."""
+    run = _SESSION["run"]
+    target = run if what == "folder" else uistate.sheet_of(run) if run else None
+    if not target:
+        gr.Info("Nothing to open yet. Scan a video first.")
+    else:
+        os.startfile(target)
+
+
+def _models_table(models_dir):
+    return models.status(models_dir)
+
+
+def _model_download(models_dir, name):
+    """Generator: say it started (downloads are GB-sized), then show the new table."""
+    yield f"Downloading {name}... this can take a while; progress shows in the console.", gr.update()
+    try:
+        models.download(models_dir, name)
+        yield f"{name} downloaded.", models.status(models_dir)
+    except Exception as e:
+        yield f"⚠️ Download failed: {type(e).__name__}: {e} (run it again to resume)", models.status(models_dir)
+
+
+def _model_delete(models_dir, name):
+    if not name:  # the user cancelled the confirm box
+        return gr.update(), gr.update()
+    srv = pipeline._SERVER
+    if srv is not None and getattr(srv, "model", None) in models.model_files(models_dir, name):
+        srv.stop()  # Windows keeps a loaded model's file locked
+    try:
+        models.delete(models_dir, name)
+        return f"{name} deleted.", models.status(models_dir)
+    except Exception as e:
+        return f"⚠️ Delete failed: {type(e).__name__}: {e}", models.status(models_dir)
 
 
 def _check_gpu(*settings):
-    """Probe whether LM Studio is using the dGPU (green) or iGPU/CPU (yellow)."""
+    """Probe whether the model server is using the dGPU (green) or iGPU/CPU (yellow)."""
     try:
         cfg = _build_config(*settings)
         return check_gpu(cfg)
@@ -247,120 +392,382 @@ def _check_gpu(*settings):
         return f"⚠️ GPU check failed: {type(e).__name__}: {e}"
 
 
+# --- settings page ---
+def _remember(key, value):
+    s = uistate.load_settings()
+    s[key] = value
+    uistate.save_settings(s)
+
+
+def _save_folders(in_dir, out_dir, models_dir):
+    s = {**uistate.load_settings(), "input_dir": in_dir.strip(), "outputs_dir": out_dir.strip(),
+         "models_dir": models_dir.strip()}
+    uistate.save_settings(s)
+    return "Saved.", gr.update(choices=_input_videos(s["input_dir"])), models.status(s["models_dir"])
+
+
+def _load_folders():
+    """On every page load: the saved folders, not the ones the app started with."""
+    s = uistate.load_settings()
+    return (s["input_dir"], s["outputs_dir"], s["models_dir"], gr.update(choices=_input_videos(s["input_dir"])),
+            models.status(s["models_dir"]))
+
+
+def _gpu_line() -> str:
+    gpus = pipeline._nvidia_smi_query()
+    return f"GPU: {gpus[0][2]}" if gpus else "GPU: none found"
+
+
+def _self_test(models_dir: str, reader: str, judge: str) -> str:
+    """Startup check: the bundled model server runs and sees a GPU, and both models are downloaded."""
+    problems = []
+    try:
+        exe, _ = runtime.pick_backend()
+        out = subprocess.run([str(exe), "--list-devices"], capture_output=True, text=True, timeout=60,
+                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
+        if not re.search(r"^\s*(CUDA|Vulkan)\d+:", out, re.M):
+            problems.append("The model server found no GPU.")
+    except Exception as e:  # missing runtime folder, blocked exe
+        problems.append(f"The model server can't start: {e}")
+    state = {row[0]: row[1] for row in models.status(models_dir)}
+    problems += [f"{m} is not downloaded (Settings > Models)." for m in dict.fromkeys([reader, judge])
+                 if state.get(m) != "installed"]
+    return "Ready" if not problems else "  \n".join(f'<span class="tag no">{html.escape(p)}</span>' for p in problems)
+
+
+def _who(reader, judge, remote, bmid, jmid):
+    return f"Reader: {bmid if remote else reader}  \nJudge: {jmid if remote else judge}"
+
+
+# --- review page ---
+@functools.lru_cache(maxsize=4096)
+def _thumb(path: str) -> str:
+    """A small JPEG of a saved frame, inline in the table cell (cached; frames never change)."""
+    img = cv2.imdecode(np.fromfile(path, np.uint8), cv2.IMREAD_COLOR) if Path(path).is_file() else None
+    if img is None:
+        return '<span class="tag no">missing</span>'
+    h, w = img.shape[:2]
+    small = cv2.resize(img, (110, max(1, round(h * 110 / w))), interpolation=cv2.INTER_AREA)
+    jpg = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 80])[1].tobytes()
+    return f'<img src="data:image/jpeg;base64,{base64.b64encode(jpg).decode()}" width="110">'
+
+
+def _num(text: str) -> float:
+    try:
+        return float(text)
+    except ValueError:
+        return float("inf")
+
+
+# What each "Sort by" choice orders on (ties keep time order). Flags: flagged rows first.
+_SORT = {
+    "t": lambda r, corr: r["t"],
+    "Model reading": lambda r, corr: _num(r["read"]),
+    "Conf": lambda r, corr: 2 if r["conf"] is None else r["conf"],
+    "Flags": lambda r, corr: -len(r["flags"]),
+    "Correction": lambda r, corr: 0 if corr.get(r["t"]) else 1,
+}
+
+
+def _table(rv: dict, only_flagged: bool, sort_by: str, reverse: bool):
+    """Review table rows (t, frame, model reading, conf, flags, correction) and the count line."""
+    shown = [r for r in rv["rows"] if r["flags"] or not only_flagged]
+    shown.sort(key=lambda r: (_SORT[sort_by](r, rv["corr"]), r["t"]), reverse=reverse)
+    rows = [[_mmss(r["t"]), _thumb(str(r["frame"])), r["read"], "N/A" if r["conf"] is None else f"{r['conf']:.3f}",
+             _chips(r["flags"]), rv["corr"].get(r["t"], "")] for r in shown]
+    return gr.update(value=rows), f"{len(rows)} of {len(rv['rows'])} readings"
+
+
+def _corr_text(rv: dict) -> str:
+    return f"{len(rv['corr'])} corrections (model readings are kept as read)"
+
+
+def _load_run(run, only_flagged, sort_by, reverse):
+    rows = uistate.run_rows(Path(run))
+    rv = {"run": str(run), "rows": rows, "corr": {r["t"]: r["corr"] for r in rows if r["corr"]}}
+    return (rv, *_table(rv, only_flagged, sort_by, reverse), _corr_text(rv), PREVIEW_HINT)
+
+
+def _box(on, *cls):
+    """Show or hide a column or group. Gradio 6 ignores visible="hidden" on a column at build time and
+    drops updates to a visible=False one it has not mounted yet, so containers stay visible and use a class."""
+    return gr.update(elem_classes=[*cls] if on else [*cls, "off"])
+
+
+def _open_review(out_dir, only_flagged, sort_by, reverse):
+    """Fill the Review page: this session's run, else the latest in the output folder, else 'Nothing to see'."""
+    runs = uistate.list_runs(pipeline._outputs_root(Config(outputs_dir=out_dir)))
+    if not runs:
+        return (_box(True, "empty"), _box(False), "", gr.update(), None,
+                gr.update(), "", "", PREVIEW_HINT)
+    session = _SESSION["run"] in runs
+    run = _SESSION["run"] if session else runs[0]
+    note = "" if session else "No scan yet this session. Showing your latest results from the output folder."
+    return (_box(False, "empty"), _box(True), note,
+            gr.update(choices=[(p.name, str(p)) for p in runs], value=str(run)),
+            *_load_run(run, only_flagged, sort_by, reverse))
+
+
+def _edited(df, rv):
+    """Keep every typed correction (also for rows the filter currently hides)."""
+    for row in df:
+        if len(row) != 6:
+            continue
+        v = row[5]
+        text = "" if v is None or v != v else str(v).strip()
+        t = _secs(row[0])
+        if text:
+            rv["corr"][t] = text
+        else:
+            rv["corr"].pop(t, None)
+    return rv, _corr_text(rv)
+
+
+def _enlarge(evt: gr.SelectData, rv):
+    """Show the full frame of the clicked row (click in the Frame column)."""
+    if evt.index[1] != 1 or not rv:
+        return gr.update()
+    t = _secs(evt.row_value[0])
+    r = next(x for x in rv["rows"] if x["t"] == t)
+    png = base64.b64encode(Path(r["frame"]).read_bytes()).decode()
+    return f'<div class="big"><b>{_mmss(t)}</b>  ·  read {html.escape(r["read"])}<br><img src="data:image/png;base64,{png}"></div>'
+
+
+def _save_corrections(rv):
+    if not rv:
+        return "Nothing to save."
+    try:
+        path = uistate.save_corrections(Path(rv["run"]), rv["corr"])
+        gr.Info(f"Saved {len(rv['corr'])} corrections to {path.name}")
+        return f"Saved {len(rv['corr'])} corrections to {path}"
+    except Exception as e:  # e.g. the sheet is open in Excel
+        return f"⚠️ Could not save: {type(e).__name__}: {e}. Close the spreadsheet if it is open."
+
+
+PREVIEW_HINT = "Click a frame in the table to see it here."
+
+
 def build_ui() -> gr.Blocks:
     cfg0 = Config()
-    with gr.Blocks(title="Video OCR") as demo:  # browser tab title
-        gr.Markdown("# Video OCR Software")
-        with gr.Row():
-            with gr.Column():
-                video = gr.File(label="Input video",
-                                file_types=[".mp4", ".mov", ".avi", ".mkv"])
-                with gr.Accordion("Sampling", open=False):
-                    sps = gr.Number(
-                        value=1.0, label="Samples per second",
-                        info="How many frames to read per second of video. 1.0 = one reading each second.")
-                    smethod = gr.Radio(
-                        ["laplacian", "first_frame"], value="laplacian",
-                        label="Sampling method",
-                        info="laplacian: pick the sharpest frame in each second (best for motion blur). "
-                             "first_frame: just take the first frame of each second (faster).")
-                with gr.Accordion("Filtering", open=False):
-                    fname = gr.Dropdown(
-                        FILTERS, value="greyscale", label="Filter",
-                        info="Image processing applied before reading; the saved frame IS what the model sees. "
-                             "greyscale (default), contrast (CLAHE), black_and_white (threshold), "
-                             "adaptive (local threshold), or unfiltered (original).")
-                with gr.Accordion("Reading / format", open=False):
-                    mask = gr.Textbox(
-                        value="NN.N", label="Reading format mask",
-                        info="Expected number shape: N = a digit. 'NN.N' = two digits, a point, one decimal.")
-                    neg = gr.Checkbox(
-                        value=False, label="Allow negative",
-                        info="Accept a leading minus sign in readings.")
-                    sysp = gr.Textbox(
-                        value=cfg0.system_prompt, lines=3,
-                        label="System prompt (sent to both models)",
-                        info="Instruction given to the vision model(s) for every frame.")
-                with gr.Accordion("Validation", open=True):
-                    ven = gr.Checkbox(
-                        value=True, label="Validation enabled (master)",
-                        info="Master switch for all checks below. Off = read only, no flagging.")
-                    fcheck = gr.Checkbox(
-                        value=True, label="Format check",
-                        info="Flag readings that do not match the format mask.")
-                    rcheck = gr.Checkbox(
-                        value=False, label="Range check",
-                        info="Flag readings outside the min/max below. Leave off until real bounds are set.")
-                    with gr.Row():
-                        rmin = gr.Number(value=None, label="Range min",
-                                         info="Hard lower bound (reading units).")
-                        rmax = gr.Number(value=None, label="Range max",
-                                         info="Hard upper bound (reading units).")
-                    tcheck = gr.Checkbox(
-                        value=True, label="Temporal check",
-                        info="Flag readings that jump sharply from their time-neighbours. Flags only, never edits.")
-                    with gr.Row():
-                        twin = gr.Number(value=5, label="Temporal window",
-                                         info="How many neighbouring seconds the check compares against.")
-                        tcut = gr.Number(value=3.5, label="Temporal cutoff",
-                                         info="Sensitivity: lower = flags more, higher = flags fewer.")
-                    jcheck = gr.Checkbox(
-                        value=True, label="AI judge",
-                        info="A second, different model re-reads every frame; disagreements are flagged. "
-                             "Doubles reading time. On by default.")
-                    jswap = gr.Radio(
-                        ["auto", "manual"], value="auto", label="Judge swap mode",
-                        info="Endpoint only. auto: the server loads the judge model on demand. "
-                             "manual: you load it yourself and click Continue.")
-                with gr.Accordion("Models", open=False):
-                    backend = gr.Radio(["local", "endpoint"], value=cfg0.backend, label="Run models",
-                                       info="local: the bundled engine on this GPU, nothing else needed. "
-                                            "endpoint: LM Studio or a hosted API.")
-                    lread = gr.Dropdown(list(LOCAL_MODELS), value=cfg0.local_reader, label="Local reader")
-                    ljudge = gr.Dropdown(list(LOCAL_MODELS), value=cfg0.local_judge, label="Local judge",
-                                         info="Must differ from the reader.")
-                    mdir = gr.Textbox(value=cfg0.models_dir, label="Models folder",
-                                      info="Where model files live; relative to the app folder.")
-                    burl = gr.Textbox(value=cfg0.base_url, label="Endpoint base URL",
-                                      info="Endpoint only: LM Studio or any OpenAI-compatible API.")
-                    bmid = gr.Textbox(value=cfg0.backend_model_id,
-                                      label="Back-end model id",
-                                      info="Model id of the primary reader.")
-                    jmid = gr.Textbox(value=cfg0.judge_model_id, label="Judge model id",
-                                      info="Model id of the independent judge (must differ from the reader).")
-                    akey = gr.Textbox(value=cfg0.api_key, label="API key", type="password",
-                                      info="Endpoint only; leave empty for LM Studio.")
-                run_btn = gr.Button("Run", variant="primary")
-                check_btn = gr.Button("Check GPU (dGPU vs iGPU)")
-                gpu_status = gr.Markdown("", label="GPU check")
-            with gr.Column():
-                status = gr.Textbox(label="Status", interactive=False)
-                flagged = gr.Markdown("**Flagged:** 0")
-                console = gr.Textbox(label="Run log", lines=8, interactive=False,
-                                     info="Per-stage timing; exported into settings.txt at the end of the run.")
-                cont_btn = gr.Button("Continue (judge model loaded)", visible=False)
-                cancel_btn = gr.Button("Cancel Job", variant="stop", visible=False)
-                with gr.Row():
-                    discard_btn = gr.Button("Discard partial", visible=False)
-                    save_btn = gr.Button("Save partial results", visible=False)
-                out_file = gr.File(label="Excel output")
+    S = uistate.load_settings()
+    with gr.Blocks(title="Video OCR", fill_width=True) as demo:  # browser tab title
+        with gr.Sidebar(width=230, open=True):
+            gr.Markdown("### Video OCR")
+            nav = [gr.Button(p, elem_classes=["nav", "on"] if i == 0 else ["nav"]) for i, p in enumerate(PAGES)]
+            with gr.Column(elem_classes=["foot"]):
+                gr.Markdown(_gpu_line())
+                health = gr.Markdown(_self_test(S["models_dir"], cfg0.local_reader, cfg0.local_judge))
+                who = gr.Markdown(_who(cfg0.local_reader, cfg0.local_judge, False, "", ""))
+                gr.Markdown(VERSION, elem_classes=["ver"])
+                settings_btn = gr.Button("⚙ Settings", size="sm")
 
-        settings = [sps, smethod, fname, mask, neg, sysp, ven, fcheck, rcheck,
-                    tcheck, jcheck, rmin, rmax, twin, tcut, jswap, burl, bmid, jmid,
-                    backend, lread, ljudge, mdir, akey]
-        run_outputs = [status, console, flagged, out_file,
-                       cont_btn, cancel_btn, discard_btn, save_btn, run_btn]
+        # ---------------- Scan a video ----------------
+        with gr.Column() as scan_page:
+            gr.Markdown("## Scan a video")
+            with gr.Group():
+                files = gr.File(label="Drop one or more videos here", file_count="multiple",
+                                file_types=list(VIDEO_TYPES))
+                picked = gr.Dropdown(_input_videos(S["input_dir"]), multiselect=True, value=[],
+                                     label="Or pick from your input folder",
+                                     info="The folder is set under Settings.")
+            gr.Markdown("### What the display shows")
+            with gr.Group():
+                mask = gr.Textbox(value=cfg0.format_mask, label="Reading format",
+                                  info="N is a digit. For 24.6, use NN.N.")
+                neg = gr.Checkbox(value=cfg0.allow_negative, label="The display can show a minus sign")
+            gr.Markdown("### Checks\nDoubtful readings get flagged for you to review. Nothing is ever changed.")
+            with gr.Group():
+                jcheck = gr.Checkbox(value=True, label="Second opinion: a second model reads every frame too "
+                                                       "(about twice as long)")
+                tcheck = gr.Checkbox(value=True, label="Sudden jumps: flag a reading that jumps away from its neighbours")
+                rcheck = gr.Checkbox(value=False, label="Allowed range: flag readings outside these limits")
+                with gr.Row():
+                    rmin = gr.Number(value=None, label="Min")
+                    rmax = gr.Number(value=None, label="Max")
+            with gr.Accordion("More options", open=False):
+                lread = gr.Dropdown(list(LOCAL_MODELS), value=cfg0.local_reader, label="Reader model")
+                ljudge = gr.Dropdown(list(LOCAL_MODELS), value=cfg0.local_judge, label="Second-opinion model",
+                                     info="Must differ from the reader. Not used with a remote model server.")
+                sps = gr.Number(value=cfg0.samples_per_second, label="Frames read per second of video",
+                                info="1 = one reading each second.")
+                smethod = gr.Radio(SAMPLING, value=cfg0.sampling_method, label="Pick the frame by",
+                                   info="Sharpest is best for motion blur; first is faster.")
+                fname = gr.Dropdown(FILTERS, value=cfg0.filter_name, label="Image filter",
+                                    info="Applied before reading; the saved frame is what the model sees. "
+                                         "None is what the confidence cutoffs were calibrated on.")
+                with gr.Row():
+                    twin = gr.Number(value=cfg0.validation.temporal_window, label="Jump check: neighbours compared")
+                    tcut = gr.Number(value=cfg0.validation.temporal_cutoff, label="Jump check: cutoff",
+                                     info="Lower flags more, higher flags fewer.")
+                ven = gr.Checkbox(value=True, label="Run the checks at all",
+                                  info="Off = read only, no flagging.")
+                fcheck = gr.Checkbox(value=True, label="Flag readings that do not match the reading format")
+                sysp = gr.Textbox(value=cfg0.system_prompt, lines=3, label="Instruction sent to the models",
+                                  info="Sent to both models for every frame.")
+            start_btn = gr.Button("Start scan", variant="primary", size="lg")
+
+        # ---------------- Live progress ----------------
+        with gr.Column(elem_classes=["off"]) as live_page:
+            gr.Markdown("## Live progress")
+            dash = gr.HTML(_dash("Nothing running. Start a scan first."))
+            with gr.Accordion("Readings (filled in when the scan finishes)", open=S["live_open"]) as live_acc:
+                live_table = gr.Dataframe(headers=["t", "Reading", "Conf", "Flags"], interactive=False,
+                                          datatype="str", max_height=320, value=[])
+            console = gr.Textbox(label="Run log", lines=6, interactive=False,
+                                 info="Per-stage timing; also saved with the run.")
+            note = gr.Markdown("")
+            cont_btn = gr.Button("Continue (second-opinion model loaded)", visible="hidden")
+            with gr.Row():
+                discard_btn = gr.Button("Discard partial", visible="hidden")
+                save_btn = gr.Button("Save partial results", visible="hidden")
+            with gr.Row():
+                cancel_btn = gr.Button("Cancel", variant="stop", visible="hidden")
+                open_xlsx_btn = gr.Button("Open spreadsheet")
+                open_dir_btn = gr.Button("Open run folder")
+                to_review_btn = gr.Button("Review results", variant="primary")
+
+        # ---------------- Review results ----------------
+        with gr.Column(elem_classes=["off"]) as review_page:
+            gr.Markdown("## Review results")
+            with gr.Column(elem_classes=["empty", "off"]) as empty_box:
+                gr.Markdown("Nothing to see here!")
+                to_scan_btn = gr.Button("Scan a video", variant="primary")
+            with gr.Column(elem_classes=["off"]) as body_box:
+                rnote = gr.Markdown("", elem_classes=["note"])
+                with gr.Row():
+                    run_pick = gr.Dropdown([], label="Run", scale=4)
+                    only_flagged = gr.Checkbox(value=True, label="Flagged only", scale=1)
+                    sort_by = gr.Dropdown(list(_SORT), value="t", label="Sort by", scale=2)
+                    reverse = gr.Checkbox(value=False, label="Reverse", scale=1)
+                count = gr.Markdown("")
+                gr.Markdown("Click a frame to enlarge it. Type a correction in the last column. "
+                            "Sort with the box above, or from a column's menu.")
+                with gr.Row():
+                    with gr.Column(scale=3):
+                        review_df = gr.Dataframe(
+                            headers=["t", "Frame", "Model reading", "Conf", "Flags", "Correction"], value=[],
+                            datatype=["str", "html", "str", "str", "html", "str"], type="array",
+                            static_columns=[0, 1, 2, 3, 4], interactive=True, max_height=620,
+                            column_count=(6, "fixed"),
+                            column_widths=["55px", "120px", "85px", "60px", "190px", "100px"], show_search="none")
+                    with gr.Column(scale=1, min_width=240):
+                        preview = gr.HTML(PREVIEW_HINT)
+                with gr.Row():
+                    corr_count = gr.Markdown("")
+                    save_corr_btn = gr.Button("Save corrections to spreadsheet", variant="primary")
+                saved_msg = gr.Markdown("")
+        rv = gr.State(None)  # the shown run: folder, its rows, typed corrections
+
+        # ---------------- Settings ----------------
+        with gr.Column(elem_classes=["off"]) as settings_page:
+            gr.Markdown("## Settings")
+            gr.Markdown("### Folders")
+            in_dir = gr.Textbox(value=S["input_dir"], label="Input folder",
+                                info="Videos found here can be picked on the Scan page. (The browser's own file "
+                                     "dialog cannot be pointed at a folder.)")
+            out_dir = gr.Textbox(value=S["outputs_dir"], label="Output folder",
+                                 info="Each scan gets its own folder here, with the spreadsheet inside.")
+            mdir = gr.Textbox(value=S["models_dir"], label="Model storage folder",
+                              info="Models are 7 to 10 GB each. A short name is relative to the app folder.")
+            with gr.Row():
+                save_set_btn = gr.Button("Save folders", variant="primary")
+                set_msg = gr.Markdown("")
+            gr.Markdown("### Models")
+            mtable = gr.Dataframe(models.status(S["models_dir"]), headers=["model", "state", "GB"],
+                                  interactive=False)
+            with gr.Row():
+                mpick = gr.Dropdown(list(LOCAL_MODELS), value=cfg0.local_reader, label="Model")
+                mdl_btn = gr.Button("Download")
+                mdel_btn = gr.Button("Remove", variant="stop")
+                mref_btn = gr.Button("Refresh")
+            mmsg = gr.Markdown("")
+            gr.Markdown("### Remote model server")
+            remote = gr.Checkbox(value=cfg0.backend == "endpoint",
+                                 label="Use a remote server instead of the models on this computer",
+                                 info="LM Studio or any OpenAI-compatible API.")
+            with gr.Group(elem_classes=[] if cfg0.backend == "endpoint" else ["off"]) as remote_box:
+                burl = gr.Textbox(value=cfg0.base_url, label="Base URL")
+                bmid = gr.Textbox(value=cfg0.backend_model_id, label="Reader model id")
+                jmid = gr.Textbox(value=cfg0.judge_model_id, label="Second-opinion model id",
+                                  info="Must differ from the reader.")
+                akey = gr.Textbox(value=cfg0.api_key, label="API key", type="password",
+                                  info="Leave empty for LM Studio.")
+                jswap = gr.Radio(["auto", "manual"], value="auto", label="Second-opinion model swap",
+                                 info="auto: the server loads it on demand. manual: you load it and click Continue.")
+            gr.Markdown("### Look")
+            theme = gr.Radio([("Dark", "dark"), ("Light", "light")], value=S["theme"], label="Theme")
+            check_btn = gr.Button("Check GPU")
+            gpu_status = gr.Markdown("")
+            back_btn = gr.Button("Back to Scan a video")
+
+        # ---------------- wiring ----------------
+        pages = [scan_page, live_page, review_page, settings_page]  # shown and hidden with _box
+
+        def go(i):
+            return [_box(k == i) for k in range(4)] + \
+                   [gr.update(elem_classes=["nav", "on"] if k == i else ["nav"]) for k in range(3)]
+
+        view = [only_flagged, sort_by, reverse]
+        review_outputs = [empty_box, body_box, rnote, run_pick, rv, review_df, count, corr_count, preview]
+        for i, b in enumerate(nav):
+            b.click(lambda i=i: go(i), None, pages + nav, show_progress="hidden")
+        nav[2].click(_open_review, [out_dir] + view, review_outputs, show_progress="hidden")
+        to_review_btn.click(lambda: go(2), None, pages + nav, show_progress="hidden")
+        to_review_btn.click(_open_review, [out_dir] + view, review_outputs, show_progress="hidden")
+        to_scan_btn.click(lambda: go(0), None, pages + nav, show_progress="hidden")
+        back_btn.click(lambda: go(0), None, pages + nav, show_progress="hidden")
+        settings_btn.click(lambda: go(3)[:4] + [gr.update(elem_classes=["nav"])] * 3, None, pages + nav,
+                           show_progress="hidden")
+
+        # Every setting, in the order _build_config takes them.
+        settings = [mask, neg, ven, fcheck, jcheck, tcheck, rcheck, rmin, rmax, twin, tcut, lread, ljudge,
+                    sps, smethod, fname, sysp, remote, burl, bmid, jmid, akey, jswap, out_dir, mdir]
+        run_outputs = [dash, live_table, console, cont_btn, cancel_btn, discard_btn, save_btn, start_btn]
         # show_progress="hidden" everywhere: no per-component overlay bars (the
-        # source of the flicker / iGPU hog). Our own text bar lives in Status.
-        run_btn.click(_run, [video] + settings, run_outputs, show_progress="hidden")
+        # source of the flicker / iGPU hog). Our own bar lives in the dash block.
+        start_btn.click(lambda: go(1), None, pages + nav, show_progress="hidden")
+        start_btn.click(_run, [files, picked, in_dir] + settings, run_outputs, show_progress="hidden")
         cont_btn.click(_continue, None, cont_btn, show_progress="hidden")
         cancel_btn.click(_cancel, None, cancel_btn, show_progress="hidden")
-        discard_btn.click(_discard, None, [status, out_file, discard_btn, save_btn],
-                          show_progress="hidden")
-        save_btn.click(_save_partial, None, [status, out_file, discard_btn, save_btn],
+        discard_btn.click(_discard, None, [note, discard_btn, save_btn], show_progress="hidden")
+        save_btn.click(_save_partial, None, [note, discard_btn, save_btn], show_progress="hidden")
+        open_xlsx_btn.click(lambda: _open("sheet"), None, None, show_progress="hidden")
+        open_dir_btn.click(lambda: _open("folder"), None, None, show_progress="hidden")
+        live_acc.expand(lambda: _remember("live_open", True), None, None)
+        live_acc.collapse(lambda: _remember("live_open", False), None, None)
+        gr.on([lread.change, ljudge.change, remote.change, bmid.change, jmid.change], _who,
+              [lread, ljudge, remote, bmid, jmid], who, show_progress="hidden")
+
+        run_pick.input(_load_run, [run_pick] + view, [rv, review_df, count, corr_count, preview],
                        show_progress="hidden")
+        gr.on([only_flagged.input, sort_by.input, reverse.input],
+              lambda rv, *v: _table(rv, *v) if rv else (gr.update(), ""), [rv] + view, [review_df, count],
+              show_progress="hidden")
+        review_df.input(_edited, [review_df, rv], [rv, corr_count], show_progress="hidden")
+        review_df.select(_enlarge, rv, preview, show_progress="hidden")
+        save_corr_btn.click(_save_corrections, rv, saved_msg, show_progress="hidden")
+
+        save_set_btn.click(_save_folders, [in_dir, out_dir, mdir], [set_msg, picked, mtable], show_progress="hidden")
+        demo.load(_load_folders, None, [in_dir, out_dir, mdir, picked, mtable], show_progress="hidden")
+        remote.change(_box, remote, remote_box, show_progress="hidden")
+        theme.change(lambda t: _remember("theme", t), theme, None,
+                     js="(t) => { document.body.classList.toggle('dark', t === 'dark'); return t; }")
         check_btn.click(_check_gpu, settings, gpu_status, show_progress="hidden")
+        # Folder save, refresh, download and remove all rewrite the models table: re-run the self-test then.
+        gr.on([mtable.change, lread.change, ljudge.change], _self_test, [mdir, lread, ljudge], health,
+              show_progress="hidden")
+        mref_btn.click(_models_table, mdir, mtable, show_progress="hidden")
+        mdl_btn.click(_model_download, [mdir, mpick], [mmsg, mtable], show_progress="hidden")
+        mdel_btn.click(_model_delete, [mdir, mpick], [mmsg, mtable], show_progress="hidden",
+                       js="(d, n) => confirm(`Remove ${n} from the model storage folder? You can download it again.`)"
+                          " ? [d, n] : [null, null]")
     return demo
+
+
+def launch(port: int = _PORT, inbrowser: bool = True) -> None:
+    dark = str(uistate.load_settings()["theme"] == "dark").lower()
+    build_ui().launch(server_name=_HOST, server_port=port, inbrowser=inbrowser, footer_links=[], theme=THEME, css=CSS,
+                      js=f"() => document.body.classList.toggle('dark', {dark})")
 
 
 def _port_in_use(host: str, port: int) -> bool:
@@ -379,4 +786,4 @@ if __name__ == "__main__":
         print(f"Video OCR already running at {url} - reusing it (not launching a second server).")
     else:
         print(f"Starting Video OCR at {url}")
-        build_ui().launch(server_name=_HOST, server_port=_PORT, inbrowser=True)
+        launch(inbrowser=not os.environ.get("VIDEOOCR_NO_BROWSER"))  # set it when testing

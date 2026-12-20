@@ -154,7 +154,7 @@ reasons with `;`. `confidence` is `1.0` / `0.0` / `"N/A"`.
 
 ```
 samples_per_second   1.0            sampling_method   "laplacian"
-filter_name          "greyscale"    format_mask       "NN.N"
+filter_name          "unfiltered"   format_mask       "NN.N"
 allow_negative       False          temperature       0.0 / top_k 1
 base_url             "http://127.0.0.1:1234/v1"
 backend_model_id     "qwen/qwen3-vl-4b"
@@ -190,3 +190,9 @@ starts or swaps the server to `LOCAL_MODELS[name]` under `cfg.models_dir` (struc
 `"endpoint"` uses `cfg.base_url` + model id + optional `cfg.api_key`. The model list
 `config.LOCAL_MODELS` is shared with `tools/bench.py`, and `SYSTEM_PROMPT` is the bench's prompt, so
 the calibrated cutoffs apply to the app's reads.
+
+Model manager (`models.py`): `status / download / delete` per `LOCAL_MODELS` name in the chosen
+folder. Downloads use `huggingface_hub` at the pinned commits in `config.MODEL_SOURCES` (the files
+the bench calibrated) and resume. Delete removes only that model's two files and its `.cache`, then
+the folder if empty; the UI stops the server first if it holds the model (Windows file lock).
+`make_engine` gets paths from `models.model_files` and names the Model manager when a file is missing.

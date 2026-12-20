@@ -22,7 +22,9 @@ BUILD = "b13360"
 APP_ROOT = Path(sys.executable).parent if getattr(sys, "frozen", False) else Path(__file__).resolve().parent.parent
 RUNTIME = APP_ROOT / "runtime" / "llama" / BUILD
 # Read settings the bench calibrated on (see the build plan): one slot, ~4k context, all layers on GPU.
-SERVER_ARGS = ["-ngl", "99", "-c", "4096", "-np", "1", "--jinja"]
+# --load-mode none: no memory-mapped copy of the weights left in system RAM (user rule: VRAM only).
+# --fit off: never quietly shrink settings to fit; fail instead.
+SERVER_ARGS = ["-ngl", "99", "-c", "4096", "-np", "1", "--jinja", "--load-mode", "none", "--fit", "off"]
 
 
 def pick_backend(root: Path = RUNTIME) -> tuple[Path, list[str]]:
@@ -30,7 +32,7 @@ def pick_backend(root: Path = RUNTIME) -> tuple[Path, list[str]]:
     Returns (llama-server.exe, extra args)."""
     cuda, vulkan = root / "cuda" / "llama-server.exe", root / "vulkan" / "llama-server.exe"
     if cuda.is_file() and shutil.which("nvidia-smi"):
-        return cuda, []
+        return cuda, ["--device", "CUDA0"]  # the NVIDIA card only, never a CPU or integrated GPU
     if not vulkan.is_file():
         raise RuntimeError(f"No llama-server found under {root}")
     out = subprocess.run([str(vulkan), "--list-devices"], capture_output=True, text=True, timeout=60).stdout

@@ -4,3 +4,4 @@ pillow
 openpyxl
 gradio
 requests
+huggingface_hub

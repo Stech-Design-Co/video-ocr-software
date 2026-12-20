@@ -74,3 +74,29 @@ old version string before declaring the rename done.
 Sampling and validation are effectively free; model passes are essentially the entire runtime (see
 [assets.md](inventory/assets.md) — 93% of a real run). A cheap deterministic check that catches even a few
 errors is always worth adding. A second model pass roughly doubles the run and needs to earn it.
+
+## Heavy jobs in parallel froze the laptop
+
+A GPU run (llama-server, 9B model) alongside a UI-building agent ran 5x slower (273 vs 1,357 tokens/s) and
+froze the machine until a restart. The bench speed is the baseline: compare the first reads against it and
+stop at once if far off. Separately, llama-server's default memory-maps the model, leaving a 6.9 GB copy in
+RAM; `--load-mode none` keeps it to 1.4 GB.
+
+## A scorer that matches headers by substring picks the wrong column
+
+App sheets have `judge_reading` before `parsed_value`; matching "read" took the judge's raw JSON and scored
+every reading as missing (0%). A 0% or 100% score is a bug until shown otherwise; check the columns first.
+
+## Gradio 6: hide columns and groups with a CSS class, not visible=
+
+`visible=False` blocks are mounted lazily. In 6.16 the first page opened that way works, but the next one
+(Settings, then Review or Live) silently loses its update: the page stays blank, no error anywhere, the
+server returned fine. `visible="hidden"` keeps it mounted but, set at build time on a column, hides
+nothing: every page showed stacked on first load. So containers stay visible and toggle an `off` class
+(`app._box`); buttons still use `visible="hidden"`, which works for them. Check the first load as well as
+page switches in more than one order.
+
+## A test fixture that equals the parsed value hides a wrong-column read
+
+The Review table showed `raw_reading` (the model's JSON reply) because the fixture's raw text was the bare
+number. Fixtures should hold what the model really returns.

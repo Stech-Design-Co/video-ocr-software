@@ -42,3 +42,9 @@ handoff-transcript.json
 # local runtime and model files (large, downloaded)
 /runtime/
 /models/
+
+# PyInstaller output
+/build/
+/dist/
+/build.log
+/ui_settings.json

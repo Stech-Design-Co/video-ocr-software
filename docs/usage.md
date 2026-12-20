@@ -1,10 +1,10 @@
-# Video OCR — V9
+# Video OCR — v9.5.0
 
-Reads a digital numeric display from video footage using a local vision-language model, validates the readings, and exports one spreadsheet per video. Runs on-device and offline by default, through [LM Studio](https://lmstudio.ai/). (v9.5.0 plans an optional OpenAI-compatible endpoint with an API key; it is not built yet, and this guide covers the version at this tag.)
+Reads a digital numeric display from video footage using a local vision-language model, flags doubtful readings, and exports one spreadsheet per video. Runs on-device and offline: the app ships with its own model server, so nothing else needs installing. A remote OpenAI-compatible server (LM Studio, or a hosted API with a key) can be used instead.
 
 It was built to read a thermometer display during tensile tests, but nothing about the pipeline is hard-wired to temperature: the expected reading format, valid value range, and the model's reading prompt are all configurable, so the same tool can read any digital numeric display (a scale, a multimeter, a counter, etc.).
 
-> This guide describes the version you have checked out (`v9.0.0` at this tag). See the [repo README](../README.md) for how versions are tagged. V9 is a clean, standalone rebuild — it does not share code with earlier versions.
+> This guide describes the version you have checked out. See the [repo README](../README.md) for how versions are tagged.
 
 ## AI Use Acknowledgement
 
@@ -16,123 +16,120 @@ The aforementioned task was to go through videos second-by-second and record the
 
 ## How it works
 
-1. **Sample** — pull one frame per second from the video (configurable rate), picking either the sharpest frame in each window (Laplacian variance) or simply the first frame of each window. No AI involved in this step.
-2. **Filter** — optionally apply an image filter (greyscale, contrast/CLAHE, black & white, adaptive threshold, or none) to make the digits easier to read. Small frames are adaptively upscaled so the model gets enough pixels.
-3. **Read** — send each filtered frame, one at a time and with no memory of prior frames, to a vision-language model running locally in LM Studio. Decoding is deterministic (greedy, temperature 0), so the same frame always reads the same way.
-4. **Validate** — after every frame in the video has been read, run a post-pass of checks over the full set of readings: a format check, an optional physical-range check, a temporal-outlier check, and (optionally) a second, *different* vision-language model that independently re-reads every frame and flags disagreements. All of these only **flag** — none of them ever change a value.
-5. **Export** — write one Excel workbook per video, with every reading, every check's result, and the reason for each flag. Frames whose readings were flagged are also copied out separately so you can jump straight to them.
-
-## Feature Overview
-
-1. **Modularity** — Each stage of processing is standalone and can make code modifications simpler, or make it easier to swap out a module
-2. **Any Model You Want** — Even though I tested the software with the models listed in the next section, you can technically use any model you want by modifying the input fields (though it'll default to the two I used). 
+1. **Sample** — pull one frame per second from the video (configurable rate), picking either the sharpest frame in each second (Laplacian variance) or simply the first. No AI involved in this step.
+2. **Filter** — optionally apply an image filter (greyscale, contrast/CLAHE, black and white, adaptive threshold). The default is none: the confidence cutoffs were measured on unfiltered frames.
+3. **Read** — send each frame, one at a time and with no memory of prior frames, to a vision-language model. Decoding is deterministic (greedy, temperature 0, fixed seed), so the same frame always reads the same way. The model's own token probabilities give each reading a measured confidence (the lowest probability of any of its characters).
+4. **Validate** — after every frame is read, a post-pass of checks runs over all readings: format, an optional physical range, sudden jumps, low confidence (for models where it is meaningful), and a second, *different* model that re-reads every frame and flags disagreements. All of these only **flag**; none ever change a value.
+5. **Export** — one Excel workbook per video, with every reading, every check's result and the reason for each flag. Flagged frames are also copied out separately.
+6. **Review** — in the app, look at each reading next to the frame it came from and type a correction where the model was wrong. Corrections go in their own column; the model's reading is kept as read.
 
 ## Requirements
 
-- **Windows**, Python 3.10+ (developed and tested on Python 3.13).
-- **[LM Studio](https://lmstudio.ai/)**, running locally with:
-  - a vision-language reader model — developed against `qwen/qwen3-vl-4b` (Q4_K_M GGUF)
-  - (optional) a *different* vision-language model to use as the independent judge — developed against `minicpm-v-4_5`. It must not be the same model as the reader, or it will share the reader's blind spots instead of catching them.
-- A GPU capable of running a ~4B-parameter vision-language model at a usable speed is strongly recommended (I have a computer with an RTX 5070 Ti 12GB Laptop GPU, so I usually preload both models before a run). Any hardware compatible with LM Studio technically works, but it's just a question of how fast you want results.
+- **Windows 10 or 11.**
+- **An NVIDIA GPU with about 10 GB of memory** for the default models (developed on an RTX 5070 Ti 12 GB Laptop GPU). Other GPUs work through the bundled Vulkan build, more slowly.
+- **About 25 GB of disk** for the three models (7 to 10 GB each). They download from inside the app.
 - My Setup: I used a 2025 ROG Zephyrus G16 running Windows 11 with the U9-285H, 32GB RAM, and an RTX5070Ti 12GB Laptop GPU
 
 ## Installation
 
-1. Install [LM Studio](https://lmstudio.ai/), then in it:
-   - Download your reader model (e.g. `qwen/qwen3-vl-4b`) and, if you want the AI judge, a second, different vision-language model (e.g. `minicpm-v-4_5`).
-   - Open the **Local Server** tab and start the server (default `http://127.0.0.1:1234`). Leave just-in-time model loading on so LM Studio can load/swap models automatically as the pipeline needs them.
-   - If you have both an integrated and a dedicated GPU, make sure LM Studio is set to run on the dedicated one — the app's **Check GPU** button (see below) confirms this for you.
-2. Install Python dependencies:
-   ```bash
-   pip install -r requirements.txt
-   ```
-   (or manually: `pip install opencv-python numpy pillow openpyxl gradio requests`)
-3. Launch the app:
-   ```bash
-   python modules/app.py
-   ```
-   This opens a browser tab at `http://127.0.0.1:7860` with the UI (if something is already running on that port, it reuses it instead of erroring).
+**The app (recommended):** unzip the `VideoOCR` folder anywhere and double-click `VideoOCR.exe`. No Python needed. Then open **Settings** (bottom of the sidebar), choose your folders, and download the models under **Models**.
+
+**From source:** Python 3.10+ (developed on 3.13).
+
+```bash
+pip install -r requirements.txt
+python modules/app.py
+```
+
+The app opens at `http://127.0.0.1:7860` (if something is already running on that port, it reuses it). The model server lives in `runtime/`.
 
 ## Using it
 
-1. **Upload a video.** Crop/trim it to the display in a video editor first — V9 does not do in-app cropping. Ensure the video is stable enough and has the desired framing.
-2. **Check settings.** Sensible defaults are pre-filled (see the reference table below); every setting has a hover tooltip. At minimum, confirm the expected reading format matches your display (default is `NN.N`, e.g. a two-digit-plus-decimal thermometer reading).
-3. **(Optional) Check GPU** — click **Check GPU (dGPU vs iGPU)** to confirm LM Studio is serving from your dedicated GPU rather than an integrated one.
-4. **Run.** A progress bar and live run log track the current stage. If the AI judge is enabled and your LM Studio server needs a manual model swap (`judge_swap_mode = manual`), the run pauses with a **Continue** button once you've loaded the judge model; with the default `auto` mode LM Studio swaps models by itself.
-5. **Cancel anytime** — you'll be offered **Discard** (throw away the partial run) or **Save partial results** (write out an Excel file for whatever was completed so far).
-6. **Download** the resulting Excel file from the UI once the run finishes.
+The sidebar has three pages, plus **Settings** at the bottom. The bottom of the sidebar also says **Ready**, or what is missing (no GPU found, a model not downloaded).
+
+1. **Scan a video.** Drop in one or more videos (or pick them from your input folder), set the reading format (default `NN.N`, e.g. `24.6`), choose the checks, and click **Start scan**. Crop or trim the video to the display first; there is no in-app cropping. **More options** holds the model choice, frame rate, frame pick, filter and jump sensitivity.
+2. **Live progress.** Shows the stage, a progress bar, readings and flags so far, and the run log. The readings table can be folded away (the app remembers). **Cancel** offers to discard or save partial results. **Open spreadsheet** and **Open run folder** open the results in Windows.
+3. **Review results.** Shows this session's scan, or your latest results from the output folder. Each row shows the time, the frame, the model's reading, its confidence, any flags, and a box for a correction. Show flagged rows only or everything, sort by any column, click a frame to enlarge it, and **Save corrections to spreadsheet**.
+4. **Settings.** Input, output and model storage folders; download or remove models; use a remote model server instead; light or dark theme.
 
 ## Configuration reference
 
-All settings are explicit — nothing is inferred from the video or filename. Front-end fields map directly to these defaults (`modules/config.py`):
+All settings are explicit: nothing is inferred from the video or filename. Defaults live in `modules/config.py`.
 
 | Setting | Default | Notes |
 |---|---|---|
-| Samples per second | `1.0` | Sampling rate along the video's timeline. |
-| Sampling method | `laplacian` | `laplacian` picks the sharpest frame per window (variance of Laplacian); `first_frame` just takes the first frame of each window. |
-| Filter | `greyscale` | One of `unfiltered`, `greyscale`, `contrast` (CLAHE), `black_and_white` (Otsu/fixed threshold), `adaptive` (adaptive threshold). All filters except `unfiltered` adaptively upscale small frames before reading. |
-| Reading format mask | `NN.N` | Expected digit/decimal pattern used by the format check. |
-| Allow negative | `false` | Whether a leading minus sign is valid. |
-| Reading prompt | *(shown in UI)* | The exact system prompt sent to the reader/judge model. Editable, but changing it changes what the model returns. |
-| LM Studio base URL | `http://127.0.0.1:1234/v1` | Where the local OpenAI-compatible server is expected. |
-| Reader model id | `qwen/qwen3-vl-4b` | Must be loaded (or auto-loadable) in LM Studio. |
-| Judge model id | `minicpm-v-4_5` | Only used if the AI judge is enabled; must be a different model from the reader. |
-| Decoding | temperature `0.0`, top-k `1` | Fixed — greedy decoding, so a given frame always reads the same way. |
-| Validation — master toggle | `on` | Turns the entire post-pass on/off. |
-| Validation — format check | `on` | Flags readings that can't be normalized to the format mask. |
-| Validation — range check | `off` | Off until you supply real physical min/max bounds — placeholder bounds would just generate false flags. |
-| Validation — temporal check | `on` | Flags readings that deviate sharply from their neighbors in time (window `5`, cutoff `3.5`, modified z-score). Flags only — never smooths or removes. |
-| Validation — AI judge | `on` | A second, different model independently re-reads every frame; disagreements are flagged. Doubles the read time for the video. |
-| Judge swap mode | `auto` | `auto` relies on LM Studio's JIT loading to swap models between the reader and judge passes; `manual` pauses the run for you to swap models yourself in LM Studio. |
-| Outputs directory | `Outputs` | Resolved relative to the project root regardless of where you launch from. |
+| Frames read per second | `1.0` | Sampling rate along the video's timeline. |
+| Pick the frame by | sharpest | Sharpest frame in each second (variance of Laplacian), or the first. |
+| Image filter | none | Greyscale, contrast (CLAHE), black and white, adaptive threshold. |
+| Reading format | `NN.N` | Expected digit/decimal pattern. |
+| Negative numbers | off | Whether a leading minus sign is valid. |
+| Reader model | `qwen3.5-9b` | Bundled choices: `qwen3.5-9b`, `qwen3-vl-8b`, `glm-4.6v-flash`. |
+| Second-opinion model | `glm-4.6v-flash` | Must differ from the reader. |
+| Low-confidence flag | below `0.9` for `qwen3.5-9b` | Measured on the bench. The other two models report about 1.0 even when wrong, so only the second opinion catches their misreads. |
+| Second opinion | on | Doubles the read time. |
+| Sudden jumps | on | Modified z-score, window `5`, cutoff `3.5`. |
+| Allowed range | off | Off until you supply real physical bounds. |
+| Decoding | temperature `0`, top-k `1`, seed `42` | Fixed. |
+| Remote server | off | Base URL, model ids and API key under Settings. Manual model swap is available for servers that need it. |
+| Output folder | `Outputs` | Relative to the app folder unless absolute. |
+| Model storage folder | `models` | Relative to the app folder unless absolute. |
+
+The model server always runs the models entirely in GPU memory on the NVIDIA card, without keeping a copy of the model in system RAM.
 
 ## Output
 
-Everything for a run lands in `Outputs/<video_name>/`:
+Each scan gets its own folder in the output folder, named `<video>_<date-time>_<model>`:
 
-- **`<video_name>.xlsx`** — one row per sampled second, columns:
+- **`<video>.xlsx`** — one row per sampled second:
 
   | Column | Meaning |
   |---|---|
-  | `time_s` | Second in the video this row corresponds to. |
-  | `frame` | Filename of the sampled frame (links the row to its image). |
-  | `raw_reading` | Verbatim text the reader model returned. |
-  | `judge_reading` | Verbatim text the judge model returned (blank if the judge is off). |
-  | `parsed_value` | The reading normalized to the format mask, as a number. |
-  | `format_check` / `range_check` / `temporal_check` / `judge` | Per-check result (blank if that check is disabled). |
-  | `flagged` | `yes`/`no`. |
-  | `flag_reason` | Which check(s) flagged the row, e.g. `temporal;judge`. |
-  | `confidence` | The judge's agreement rate when the judge is enabled; `N/A` otherwise. The reader model never self-reports a confidence score — that would be a fabricated signal, not a measured one. |
+  | `time_s` | Second in the video. |
+  | `frame` | The frame's file name in `all_frames/`. |
+  | `raw_reading` / `judge_reading` | Verbatim text from the reader and the second-opinion model. |
+  | `parsed_value` | The reading fitted to the format mask, as a number. |
+  | `format_check` / `range_check` / `temporal_check` / `judge` | Each check's result (blank if off). |
+  | `flagged` / `flag_reason` | Whether the row is flagged, and which checks flagged it. |
+  | `confidence` | Second-opinion agreement (1 agree, 0 disagree; `N/A` if off). |
+  | `read_confidence` | The reader's measured confidence (lowest character probability); `N/A` if the server did not report probabilities. |
+  | `flagged_value` | The reading again, on flagged rows only (for charting). |
+  | `correction` | Added when you save corrections from Review results. |
 
-- **`all_frames/`** — every sampled frame, already filtered (i.e. exactly what the model saw).
-- **`flagged_frames/`** — copies of just the frames whose readings were flagged, for quick review.
-- **`settings.txt`** — the exact settings used for the run, plus per-stage timing.
+- **`all_frames/`** — every sampled frame, exactly as the model saw it.
+- **`flagged_frames/`** — copies of the flagged frames.
+- **`settings.txt`** and **`run.log`** — the exact settings, per-stage timing and any error.
+
+A killed or cancelled scan can be re-run: frames already read come from a cache in the output folder instead of being read again.
 
 ## Trust guarantees
 
-These are non-negotiable in this codebase, not just defaults you can turn off:
-
-- **A reading is never silently altered.** Validation only flags; it never corrects, smooths, interpolates, averages, or deletes a value. A statistical outlier might be real material behavior — a human decides that, not the code.
-- **Confidence is never fabricated.** It's populated only from the AI judge's independent agreement. When the judge is off, confidence is `N/A` — never a guessed or model-self-reported number.
-- **Every frame is read independently.** No conversation history, no prior frames or readings carry over between reads.
-- **Failures are loud.** If LM Studio isn't running, a model isn't loaded, or the video/config is invalid, the run stops with a clear error — it never silently skips a frame or fakes a partial run as complete.
+- **A reading is never silently altered.** Validation only flags. A person's correction goes in its own column next to the model's reading.
+- **Confidence is measured, never self-reported.** It comes from the model's token probabilities and from an independent second model.
+- **Every frame is read independently.** No history carries over between reads.
+- **Same frame, same model, same machine: same reading.**
+- **Failures are loud.** A missing model, a server that won't start or a bad video stops the run with a clear error.
 
 ## Known limitations
 
-- No in-app cropping — trim/crop the video to the display in a video editor before loading it.
-- One video per run — no multi-video queue (batching multiple videos is out of scope for this version).
-- Requires LM Studio running locally with the appropriate model(s) loaded; there's no bundled/portable model runtime yet.
+- No in-app cropping.
+- Windows only.
+- The input folder sets which videos you can pick from a list; the file dialog itself can't be pointed at it.
 
 ## Project structure
 
 ```
 modules/
-  engine.py       # LM Studio adapter — reads one image, returns a normalized result
-  pipeline.py     # orchestrator: video intake, sampling, filtering, output
-  validation.py   # deterministic checks + AI judge
   app.py          # Gradio UI
-  config.py       # explicit settings / defaults
-Outputs/                  # created per run, one subfolder per video (git-ignored)
-requirements.txt
-docs/usage.md             # this file
+  uistate.py      # remembered settings, run listing, saving corrections
+  pipeline.py     # orchestrator: intake, sampling, filtering, reading, output
+  engine.py       # model adapter: reads one image, measures confidence
+  validation.py   # checks and the second opinion
+  runtime.py      # bundled llama-server
+  models.py       # model manager: download, remove
+  config.py       # explicit settings and defaults
+runtime/          # llama-server builds (CUDA, Vulkan)
+tools/            # scorer and bench (development only)
+tests/            # stdlib unittest
+VideoOCR.spec     # PyInstaller build
+docs/usage.md     # this file
 ```

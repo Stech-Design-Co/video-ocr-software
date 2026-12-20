@@ -7,6 +7,21 @@ v9.5.0 detail: `spec.md`.
 ## Decided
 
 - 2026-12-16: Increments 2, 3 and 6 built and unit-tested (fake endpoint, fake llama-server); not yet run on a real model. App prompt and message layout now match the bench so the calibrated cutoffs apply. Grammar on llama-server, JSON schema elsewhere. Testing tools live in `tools/`, not `modules/`.
+- 2026-12-16: bench done (3 models x 1835 frames). Four truth labels were wrong (all three models agreed with the frame, checked by eye); fixed in new `validated-v7` sheets for 40a and G6-G7, v6 kept unchanged. Bench frames carry V6's reading in a banner overlay, so scores may be inflated until re-run on clean frames.
+- 2026-12-18: banner ruled out (masked run: qwen3.5 99.8, qwen3-vl 99.8, glm 99.6). Display changes within a second, so truth is only exact to one frame; clean-video scores need truth labelled on those frames. Default filter is now `unfiltered` (what the bench calibrated). Normalize: `24.50` -> 24.5 flagged `trailing_zero`; `- 24.5` keeps the sign if negatives allowed, else None (flagged); `24.` -> None. Model manager built (increment 5); its delete/re-download check waits until the bench frees the models. PyInstaller install approved for increment 7.
+- 2026-12-19: clean-video bench: all three models ~63% exact, ~88% within 1 s, and agree with each other on 99.3% of frames, so misses are truth timing, not misreads. Confidence cutoff: qwen3.5 < 0.9 flags `low_confidence` (local only); none for qwen3-vl or GLM (they read ~1.0 even when wrong; the judge covers them). Mask-built grammar (force `NN.N` while decoding) rejected for now: it would hide the rare dropped-decimal reads the clean-up already flags, and needs a re-bench. PyInstaller onedir builds from `VideoOCR.spec` (2.6 GB, excludes torch/paddle/transformers); the exe opens and its model manager resolves `models` beside the exe. Later: try OCR-specific models through the bench after v9.5.0.
+- 2026-12-19: llama-server loads weights into VRAM only (`--load-mode none`, no memory-mapped copy in RAM), on the NVIDIA card only (`--device CUDA0`), and never shrinks settings to fit (`--fit off`). A GPU check run alongside a UI-building agent ran 5x slower than the bench (273 vs 1,357 tokens/s) and froze the laptop; GPU work now runs alone. Re-checked alone: RTX 5070 Ti, 1,302 tokens/s (bench 1,311), llama-server RAM 1.4 GB resident vs 6.9 GB with the old memory-mapped default.
+- 2026-12-19: checks on the real models (scratch output in `lab-data/scratch/gpu-check/`): full app run on
+  G3-G2 (qwen3.5 + GLM second opinion) 16 min for 204 frames, 85.7% exact (same as the clean bench; misses are
+  truth timing), no server left after exit. Model manager: GLM download 196 s, byte-identical to the working
+  copy, remove deletes files and folder. Scorer bug fixed: it scored `judge_reading` (first header with "read")
+  instead of `parsed_value`; test now covers it.
+- 2026-12-19: new UI built in Gradio from `design/ui-mock.html` (decisions: `design/v10-native-ui.md`): pages
+  Scan a video / Live progress / Review results, Settings (input, output, model folders; models; remote server;
+  theme), version tag, palette #191919/#1F1F1F/#303030/#517DD9/#E9B545/#C24944. Review shows readings beside
+  frames; corrections go to a separate `correction` column. Remembered settings in `ui_settings.json` beside the
+  app (git-ignored). Startup self-test in the sidebar ("Ready" or what is missing). `VIDEOOCR_NO_BROWSER=1` and
+  `VIDEOOCR_PORT` for testing. `huggingface_hub` added to requirements and the exe build. `docs/usage.md` rewritten.
 - 2026-12-15: v9.5.0 scope = harden V9, make LM Studio optional, ship one double-click portable build.
   No Rust rewrite, no new front end, no Hugging Face model manager; an optional endpoint URL + API key is allowed (see below). See `spec.md`.
 
@@ -47,4 +62,9 @@ v9.5.0 detail: `spec.md`.
 - Professor's machine is an older Apple Silicon Mac (stated 2026-12-15): cannot run the models, and
   cannot run a Windows exe. VT ARC is a possible host; see `inventory/arc.md` (no B300; free hosted
   OpenAI-compatible API with vision models exists). Delivery shape open.
-- Gradio stays for v9.5.0 (decided 2026-12-15); UI redesign is v10.
+- Gradio stays for v9.5.0 (decided 2026-12-15). Native UI (PySide6 or a C# front end over the Python
+  backend) is v10; the layout is agreed, toolkit open (`design/v10-native-ui.md`).
+- Review shows the model's reading text from the `reading` field of its JSON reply, so "24.0" is not
+  turned into 24 (decided 2026-12-19, `uistate._reading`). Pages and boxes hide with the `off` class (`app._box`), buttons with `visible="hidden"` (lessons.md).
+- The bundled llama-server stops when a scan ends, so the app holds no VRAM while idle; the next scan
+  loads the reader again (~10 s). Decided 2026-12-19, `app._run`.

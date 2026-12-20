@@ -43,7 +43,9 @@ def load_sheet(path: Path) -> dict[int, dict]:
     hi = next(i for i, r in enumerate(rows) if _col(r, "time") is not None)
     h = rows[hi]
     c_time = _col(h, "time")
-    c_read = _col(h, "parsed_value", "temp", "read", exclude="raw")
+    # parsed_value first: app sheets also have judge_reading, which would match "read" earlier
+    c_read = _col(h, "parsed_value")
+    c_read = _col(h, "temp", "read", exclude="raw") if c_read is None else c_read
     c_act, c_flag, c_conf = _col(h, "actual"), _col(h, "flag", exclude="reason"), _col(h, "conf")
     out = {}
     for r in rows[hi + 1:]:

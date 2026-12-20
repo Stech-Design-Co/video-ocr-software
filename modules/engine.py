@@ -64,7 +64,7 @@ def _encode_image(image: str | Path | bytes) -> str:
     return f"data:{mime};base64,{b64}"
 
 
-NUMBER = re.compile(r"-?\d+\.?\d*")  # same token validation.normalize() extracts
+NUMBER = re.compile(r"(?:-\s*)?\d+\.?\d*")  # same token as validation.NUMBER (import would be circular)
 
 
 def _reading_span(content: str) -> tuple[str, int] | None:
