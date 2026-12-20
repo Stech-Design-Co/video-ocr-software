@@ -36,6 +36,8 @@ handoff-transcript.json
 # local folders (old versions and lab data)
 /archive/
 /lab-data/
+# lab-data-archive and any other lab-data copy
+/lab-data*/
 .claude/sessions/*
 !.claude/sessions/README.md
 

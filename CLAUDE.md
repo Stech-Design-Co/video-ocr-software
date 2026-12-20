@@ -17,7 +17,10 @@ for accuracy against `lab-data/validated/`. A change is done when it passes.
 - Same frame, same model, same machine: same reading.
 
 ## Limits
-- `lab-data/` is git-ignored, so there is no undo. Moves need a before/after count and checksum
-  check; deletes and overwrites need the user's OK. Never commit it.
+- Data folders never go to git: `lab-data/`, `lab-data-archive/` (any `lab-data*`), `archive/`,
+  `models/`, `runtime/`, `build/`, `dist/`. They are git-ignored, so there is no undo: moves need a
+  before/after count and checksum check; deletes and overwrites need the user's OK. Never `git add -f`
+  them. Local hooks (`.git/hooks/pre-commit`, `pre-push`) refuse data paths and data file types
+  (video, xlsx/csv, images, jsonl, model weights); a fresh clone does not have them.
 - Public repo: no absolute paths, personal names or measured readings in committed files.
 - Versions are git tags `vX.Y.Z[-alpha|-beta]`; commits use the GitHub noreply address.
