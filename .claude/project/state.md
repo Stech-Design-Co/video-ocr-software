@@ -87,5 +87,9 @@ v9.5.0 detail: `spec.md`.
   Python engine (`modules/host.py`, one JSON message per line); the Gradio app stays. Plan pieces 0 to 10 built.
   The packed engine gives the same spreadsheets and images as v9.5.9 on both reference clips, in the same time.
   Build: `python tools/build_app.py OUT`. Tests: build `app/VideoOCR.App` in Release, then `dotnet test` in
-  `app/VideoOCR.Tests` (drives the real window on fake models). Open: pieces 11 and 12, and the lines of the
-  plan's section 3 that are not ticked.
+  `app/VideoOCR.Tests` (drives the real window on fake models).
+  Checked line by line against v9.5.9 on `night/2026-12-22-v10-checks` (same day): every line of the plan's section 3
+  that a test can prove has one; spreadsheets match on every video and setting compared, and saved corrections too.
+  Added there: native icons, and "Open a results folder" (change 7, in a commit of its own). Mouse and keyboard tests
+  run only with `VIDEOOCR_HANDS=1`; the window tests can drive a packed app with `VIDEOOCR_APP=folder`.
+  Open: Sid's own click-through, then pieces 11 and 12.
