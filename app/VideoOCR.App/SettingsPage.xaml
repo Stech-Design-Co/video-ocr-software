@@ -90,7 +90,7 @@
                 <Button x:Name="GpuButton" Content="Check GPU" Click="GpuClicked" />
                 <Button x:Name="BackButton" Content="Back to Scan a video" Click="BackClicked" />
             </StackPanel>
-            <TextBlock x:Name="GpuNote" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+            <InfoBar x:Name="GpuNote" IsClosable="False" />
         </StackPanel>
     </ScrollViewer>
 </UserControl>

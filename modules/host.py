@@ -103,7 +103,8 @@ def scan_discard_partial(m):
 
 
 def gpu_check(m):
-    return {"verdict": SESSION.check_gpu(_config(m["config"]))}
+    mark, _, text = SESSION.check_gpu(_config(m["config"])).partition(" ")  # v9.5.9's text starts with a colored emoji; the window draws its own icon
+    return {"good": mark == "🟢", "verdict": text}
 
 
 def models_status(m):

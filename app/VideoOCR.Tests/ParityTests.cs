@@ -97,7 +97,7 @@ public partial class WindowTests
         Wait("the local names", () => Text("WhoText").StartsWith("Reader: qwen3-vl-8b"));
 
         Press("GpuButton");
-        Wait("the answer", () => Text("GpuNote").Contains("nvidia-smi unavailable"));
+        Wait("the answer", () => Texts(_window).Any(t => t.StartsWith("nvidia-smi unavailable")));
         Press("BackButton");
         Wait("the Scan page", () => Look("StartButton") is not null);
     }

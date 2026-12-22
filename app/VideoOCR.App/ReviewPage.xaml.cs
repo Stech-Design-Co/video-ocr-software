@@ -22,6 +22,7 @@ public sealed partial class ReviewPage : UserControl
     public ReviewPage()
     {
         InitializeComponent();
+        Table.AddHandler(DoubleTappedEvent, new DoubleTappedEventHandler(CorrectionDoubleTapped), true); // true: a text box keeps its double-taps to itself
         _filling = true;
         SortBy.ItemsSource = ReviewOrder.Choices;
         SortBy.SelectedIndex = 0;
@@ -172,20 +173,30 @@ public sealed partial class ReviewPage : UserControl
     }
 
     // Typing replaces what is there, so the box starts with everything selected; a double-click edits it.
-    void CorrectionFocused(object sender, RoutedEventArgs e)
+    TextBox? _toSelect; // focused, but nothing selected or typed yet
+
+    void CorrectionFocusing(UIElement sender, GettingFocusEventArgs e) => _toSelect = (TextBox)sender;
+
+    void CorrectionFocused(object sender, RoutedEventArgs e) => DispatcherQueue.TryEnqueue(() => SelectOnce((TextBox)sender)); // after the click has placed the caret
+
+    /// <summary>Once per visit: a selection that came after the first key would let the second one wipe it.</summary>
+    void SelectOnce(TextBox box)
     {
-        var box = (TextBox)sender;
-        DispatcherQueue.TryEnqueue(() => box.SelectAll()); // after the click has placed the caret
+        if (_toSelect != box) return;
+        _toSelect = null;
+        box.SelectAll();
     }
 
     void CorrectionDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
-        var box = (TextBox)sender;
+        if (FocusManager.GetFocusedElement(XamlRoot) is not TextBox box) return;
+        _toSelect = null;
         DispatcherQueue.TryEnqueue(() => box.Select(box.Text.Length, 0));
     }
 
     void CorrectionKey(object sender, KeyRoutedEventArgs e)
     {
+        SelectOnce((TextBox)sender);
         if (e.Key != VirtualKey.Enter) return;
         e.Handled = true;
         FocusNext((ReviewRow)((FrameworkElement)sender).DataContext);

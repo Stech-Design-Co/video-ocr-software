@@ -92,7 +92,7 @@ in the code once 9.5.9 is tagged.
 - [x] Health re-runs when folders are saved, models change, or the reader or judge choice changes
 - [x] The Reader/Judge line follows the chosen models, or the remote ids when remote is on
 - [x] A startup failure shows a message box that points to the log
-- [ ] Palette from `design/v10-native-ui.md`: blue for actions, yellow for flags, red for cancel, remove and missing
+- [x] Palette from `design/v10-native-ui.md`: blue for actions, yellow for flags, red for cancel, remove and missing
 
 ### 3.2 Scan a video
 
@@ -152,19 +152,19 @@ Under **More options** (folded by default):
 - [x] **Refresh runs**, **Flagged only** (on by default), **Sort by** and **Reverse**
 - [x] Sort rules, with ties in time order: `t`; reading as a number, unreadable last; confidence, `N/A`
       last; flags, most first; corrected rows first
-- [ ] Columns: `t` (mm:ss), Frame (110 px thumbnail, or a red "missing" tag), Model reading, Conf
+- [x] Columns: `t` (mm:ss), Frame (110 px thumbnail, or a red "missing" tag), Model reading, Conf
       (3 decimals or `N/A`), Flags (yellow tags), Correction
 - [x] Model reading and Correction in large bold type (26 px)
 - [x] The reading shows as the model wrote it (`24.0`, not `24`). Reuse `uistate._reading`
 - [x] "x of y readings" and "n corrections (model readings are kept as read)"
 - [x] Clicking a frame enlarges it at the side with its time and reading, and it stays in view while scrolling
-- [ ] Typing on a Correction replaces what's there, **and the first key is kept**; double-click edits it
+- [x] Typing on a Correction replaces what's there, **and the first key is kept**; double-click edits it
 - [x] Corrections on rows hidden by the filter are kept
 - [x] **Save corrections** writes only the `correction` column. Clearing a box clears its cell
 - [x] A failed save says to close the spreadsheet if it's open in Excel
 
 ### 3.5 Settings
-- [ ] Input, output and model folders. Each has a text box and **Browse…**, and saves by itself
+- [x] Input, output and model folders. Each has a text box and **Browse…**, and saves by itself
 - [x] Pasted paths are cleaned: quotes and spaces removed, `~` and `%VARIABLES%` expanded
 - [x] Says so when the input or model folder doesn't exist
 - [x] Models table (model, state, GB) with **Download**, **Remove** (asks first) and **Refresh**

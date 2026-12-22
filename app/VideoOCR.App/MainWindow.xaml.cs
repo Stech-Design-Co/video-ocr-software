@@ -231,7 +231,7 @@ public sealed partial class MainWindow : Window
     public async Task<string?> PickFolderAsync(string start)
     {
         var picker = new FolderPicker(AppWindow.Id);
-        if (Directory.Exists(start)) picker.SuggestedStartFolder = start;
+        if (Directory.Exists(start)) picker.SuggestedFolder = start;
         return (await picker.PickSingleFolderAsync())?.Path;
     }
 

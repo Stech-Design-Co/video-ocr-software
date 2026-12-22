@@ -185,11 +185,22 @@ public sealed partial class SettingsPage : UserControl
     {
         _checkingGpu = true;
         ShowButtons();
-        GpuNote.Text = "Checking the GPU. This loads the reader model, so it takes a while…";
-        try { GpuNote.Text = (string)(await Main.AskAsync("gpu.check", new() { ["config"] = Main.CurrentForm().ToConfig() }))["verdict"]!; }
-        catch (EngineException x) { GpuNote.Text = x.Busy ? x.Message : $"GPU check failed: {x.Message}"; }
+        SayGpu(InfoBarSeverity.Informational, "Checking the GPU. This loads the reader model, so it takes a while…");
+        try
+        {
+            var r = await Main.AskAsync("gpu.check", new() { ["config"] = Main.CurrentForm().ToConfig() });
+            SayGpu((bool)r["good"]! ? InfoBarSeverity.Success : InfoBarSeverity.Warning, (string)r["verdict"]!);
+        }
+        catch (EngineException x) { SayGpu(InfoBarSeverity.Warning, x.Busy ? x.Message : $"GPU check failed: {x.Message}"); }
         _checkingGpu = false;
         ShowButtons();
+    }
+
+    void SayGpu(InfoBarSeverity severity, string text)
+    {
+        (GpuNote.Severity, GpuNote.Message, GpuNote.IsOpen) = (severity, text, true);
+        GpuNote.UpdateLayout();
+        GpuNote.StartBringIntoView(); // it opens below the last button, often off the screen
     }
 
     void BackClicked(object sender, RoutedEventArgs e) => Main.ShowPage("scan");

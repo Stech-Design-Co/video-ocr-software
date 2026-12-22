@@ -139,7 +139,7 @@ public sealed partial class ScanPage : UserControl
     {
         var picker = new FileOpenPicker(App.Window.AppWindow.Id);
         foreach (var t in VideoList.Types) picker.FileTypeFilter.Add(t);
-        if (Directory.Exists(App.Window.InputDir)) picker.SuggestedStartFolder = App.Window.InputDir;
+        if (Directory.Exists(App.Window.InputDir)) picker.SuggestedFolder = App.Window.InputDir;
         AddVideos((await picker.PickMultipleFilesAsync()).Select(f => f.Path));
     }
 

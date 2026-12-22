@@ -28,7 +28,12 @@
                     <TextBlock x:Name="HealthText" Text="Checking…" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" />
                     <TextBlock x:Name="WhoText" Style="{StaticResource Quiet}" />
                     <TextBlock x:Name="VersionText" Style="{StaticResource Quiet}" />
-                    <Button x:Name="SettingsButton" Content="⚙ Settings" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="SettingsClicked" />
+                    <Button x:Name="SettingsButton" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="SettingsClicked" AutomationProperties.Name="Settings">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <FontIcon Glyph="&#xE713;" FontSize="14" />
+                            <TextBlock Text="Settings" />
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
             </NavigationView.PaneFooter>
             <Grid>

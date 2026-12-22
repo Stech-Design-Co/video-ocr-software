@@ -238,7 +238,7 @@ public partial class WindowTests
         Press("RefreshButton");
         Wait("both videos", () => Videos().Count == 2);
         foreach (AutomationElement v in Videos()) Pattern<SelectionItemPattern>(v, SelectionItemPattern.Pattern).AddToSelection();
-        SlowReads(0.4);
+        SlowReads(0.8);
         Press("StartButton");
         Wait("the second video", () => Text("Status").Contains("(2 of 2)"), 30);
         int most = 0;

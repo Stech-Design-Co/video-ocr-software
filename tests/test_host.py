@@ -87,6 +87,11 @@ class HostTest(unittest.TestCase):
         self.assertTrue(self.ask("runs.save_corrections", run=run["path"], corrections={"t0001.png": "21.5"})["ok"])
         self.assertEqual([r["corr"] for r in self.ask("runs.load", run=run["path"])["rows"]], ["", "21.5", "", ""])
 
+    def test_the_gpu_answer_has_no_emoji(self):
+        r = self.ask("gpu.check", config={"outputs_dir": self.out, "models_dir": str(self.tmp)})
+        self.assertEqual((r["ok"], r["good"]), (True, False))
+        self.assertTrue(r["verdict"].startswith("nvidia-smi unavailable"), r)
+
     def test_busy_cancel_and_save_partial(self):
         self.assertTrue(self.scan(slow=0.3)["ok"])
         self.until("scan.reading")
