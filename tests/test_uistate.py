@@ -94,7 +94,7 @@ class CorrectionsTest(unittest.TestCase):
 
     def test_corrections_get_their_own_column_and_readings_stay(self):
         before = self.readings()
-        uistate.save_corrections(self.run, {1: "21.5", 2: "n/a"})
+        uistate.save_corrections(self.run, {"t0001.png": "21.5", "t0002.png": "n/a"})
         self.assertEqual(self.readings(), before)
         ws = load_workbook(self.sheet).active
         self.assertEqual(ws.cell(1, ws.max_column).value, "correction")
@@ -104,12 +104,23 @@ class CorrectionsTest(unittest.TestCase):
         self.assertEqual([r["corr"] for r in uistate.run_rows(self.run)], ["", "21.5", "n/a"])
 
     def test_saving_again_reuses_the_column_and_blank_clears(self):
-        uistate.save_corrections(self.run, {1: "21.5"})
-        uistate.save_corrections(self.run, {1: "  ", 0: "20.0"})
+        uistate.save_corrections(self.run, {"t0001.png": "21.5"})
+        uistate.save_corrections(self.run, {"t0001.png": "  ", "t0000.png": "20.0"})
         ws = load_workbook(self.sheet).active
         self.assertEqual(ws.max_column, 15)
         self.assertEqual([ws.cell(r, 15).value for r in (2, 3, 4)], [20.0, None, None])
         self.assertEqual(len(ws._charts), 1)
+
+
+class HalfSecondTest(unittest.TestCase):
+    def test_two_readings_a_second_keep_their_times_and_corrections(self):
+        run = Path(tempfile.mkdtemp()) / "r"
+        (run / "all_frames").mkdir(parents=True)
+        frames = [pipeline.SampledFrame(t, run / "all_frames" / f"t{i:04d}.png") for i, t in enumerate((0, 0.5, 1))]
+        pipeline.write_excel("clip", frames, [ReadResult("20.5", None, 0.9, "f")] * 3,
+                             [FrameValidation(parsed_value="20.5")] * 3, run / "clip.xlsx")
+        uistate.save_corrections(run, {"t0001.png": "21.5"})  # 0.5 s must not land on 0 s as well
+        self.assertEqual([(r["t"], r["corr"]) for r in uistate.run_rows(run)], [(0, ""), (0.5, "21.5"), (1, "")])
 
 
 class TestCleanFolder(unittest.TestCase):

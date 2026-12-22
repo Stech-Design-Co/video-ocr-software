@@ -83,12 +83,12 @@ The model server always runs the models entirely in GPU memory on the NVIDIA car
 
 Each scan gets its own folder in the output folder, named `<video>_<date-time>_<model>`:
 
-- **`<video>.xlsx`** — one row per sampled second:
+- **`<video>.xlsx`** — one row per reading:
 
   | Column | Meaning |
   |---|---|
-  | `time_s` | Second in the video. |
-  | `frame` | The frame's file name in `all_frames/`. |
+  | `time_s` | Where the reading is in the video, in seconds (9.5 = 9.5 s). |
+  | `frame` | The frame's file name in `all_frames/`, numbered in order (`t0019.png` is the 20th reading). |
   | `raw_reading` / `judge_reading` | Verbatim text from the reader and the second-opinion model. |
   | `parsed_value` | The reading fitted to the format mask, as a number. |
   | `format_check` / `range_check` / `temporal_check` / `judge` | Each check's result (blank if off). |

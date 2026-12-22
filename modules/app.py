@@ -130,13 +130,16 @@ def _dash(text: str, pct: float = 0.0, read: int = 0, flagged: int = 0, low: str
             f'<div class="stat">Lowest confidence<b>{low}</b></div></div>')
 
 
-def _mmss(t: int) -> str:
-    return f"{t // 60:02d}:{t % 60:02d}"
+def _mmss(t: float) -> str:
+    """mm:ss, plus the fraction when there is one (9.5 -> 00:09.5): unique for every reading of a run."""
+    m, s = divmod(round(t * 1000), 60_000)
+    frac = f"{s % 1000:03d}".rstrip("0")
+    return f"{m:02d}:{s // 1000:02d}" + (f".{frac}" if frac else "")
 
 
-def _secs(text: str) -> int:
-    m, s = str(text).split(":")
-    return int(m) * 60 + int(s)
+def _row_at(rv: dict, label: str) -> dict:
+    """The reading shown under a time label."""
+    return next(r for r in rv["rows"] if _mmss(r["t"]) == label)
 
 
 def _chips(flags: list[str]) -> str:
@@ -492,7 +495,7 @@ _SORT = {
     "Model reading": lambda r, corr: _num(r["read"]),
     "Conf": lambda r, corr: 2 if r["conf"] is None else r["conf"],
     "Flags": lambda r, corr: -len(r["flags"]),
-    "Correction": lambda r, corr: 0 if corr.get(r["t"]) else 1,
+    "Correction": lambda r, corr: 0 if corr.get(r["frame"].name) else 1,
 }
 
 
@@ -503,7 +506,7 @@ def _table(rv: dict, only_flagged: bool, sort_by: str, reverse: bool):
     with ThreadPoolExecutor(8) as ex:  # PNG decode is ~15 ms a frame and releases the GIL: 5 s -> <1 s cold
         thumbs = list(ex.map(_thumb, (str(r["frame"]) for r in shown)))
     rows = [[_mmss(r["t"]), th, r["read"], "N/A" if r["conf"] is None else f"{r['conf']:.3f}",
-             _chips(r["flags"]), rv["corr"].get(r["t"], "")] for r, th in zip(shown, thumbs)]
+             _chips(r["flags"]), rv["corr"].get(r["frame"].name, "")] for r, th in zip(shown, thumbs)]
     return gr.update(value=rows), f"{len(rows)} of {len(rv['rows'])} readings"
 
 
@@ -513,7 +516,7 @@ def _corr_text(rv: dict) -> str:
 
 def _load_run(run, only_flagged, sort_by, reverse):
     rows = uistate.run_rows(Path(run))
-    rv = {"run": str(run), "rows": rows, "corr": {r["t"]: r["corr"] for r in rows if r["corr"]}}
+    rv = {"run": str(run), "rows": rows, "corr": {r["frame"].name: r["corr"] for r in rows if r["corr"]}}
     return (rv, *_table(rv, only_flagged, sort_by, reverse), _corr_text(rv), PREVIEW_HINT)
 
 
@@ -542,16 +545,17 @@ def _open_review(out_dir, only_flagged, sort_by, reverse):
 
 def _edited(df, rv):
     """Keep every typed correction (also for rows the filter currently hides)."""
+    names = {_mmss(r["t"]): r["frame"].name for r in rv["rows"]}
     for row in df:
         if len(row) != 6:
             continue
         v = row[5]
         text = "" if v is None or v != v else str(v).strip()
-        t = _secs(row[0])
+        name = names[row[0]]
         if text:
-            rv["corr"][t] = text
+            rv["corr"][name] = text
         else:
-            rv["corr"].pop(t, None)
+            rv["corr"].pop(name, None)
     return rv, _corr_text(rv)
 
 
@@ -559,10 +563,9 @@ def _enlarge(evt: gr.SelectData, rv):
     """Show the full frame of the clicked row (click in the Frame column)."""
     if evt.index[1] != 1 or not rv:
         return gr.update()
-    t = _secs(evt.row_value[0])
-    r = next(x for x in rv["rows"] if x["t"] == t)
+    r = _row_at(rv, evt.row_value[0])
     png = base64.b64encode(Path(r["frame"]).read_bytes()).decode()
-    return f'<div class="big"><b>{_mmss(t)}</b>  ·  read {html.escape(r["read"])}<br><img src="data:image/png;base64,{png}"></div>'
+    return f'<div class="big"><b>{_mmss(r["t"])}</b>  ·  read {html.escape(r["read"])}<br><img src="data:image/png;base64,{png}"></div>'
 
 
 def _save_corrections(rv):

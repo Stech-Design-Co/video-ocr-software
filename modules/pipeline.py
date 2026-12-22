@@ -87,7 +87,7 @@ def _fmt_hms(seconds: float) -> str:
 
 @dataclass
 class SampledFrame:
-    second: int        # 0-based time index (seconds from the first sample)
+    second: float      # where the sample's window starts in the video, in seconds (whole numbers as int)
     frame_path: Path   # saved sampled frame (already filtered) in all_frames/
 
 
@@ -246,8 +246,14 @@ def sample_frames(
             raise RuntimeError(f"Invalid FPS ({fps}) for video: {video_path}")
         window = max(1, int(round(fps / cfg.samples_per_second)))  # frames per sample
         est_total = max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) // window)
+        # Seconds per sample. Windows are whole frames, so a rate that doesn't divide the frame rate (0.7,
+        # 7) or exceeds it steps by the window's real length. Within 0.5% (a 29.97 fps video) it is the
+        # rate asked for, so one per second still counts 0, 1, 2.
+        step = window / fps
+        if abs(step * cfg.samples_per_second - 1) < 0.005:
+            step = 1 / cfg.samples_per_second
         method = cfg.sampling_method
-        second = 0
+        n = 0
         # Walk the video one window at a time, keeping exactly one frame per window.
         # The final window may be short (partial trailing second) - still sampled.
         while True:
@@ -279,12 +285,13 @@ def sample_frames(
             if cfg.frame_long_side and max(h, w) > cfg.frame_long_side:  # shrink only, never enlarge
                 k = cfg.frame_long_side / max(h, w)
                 filtered = cv2.resize(filtered, (round(w * k), round(h * k)), interpolation=cv2.INTER_AREA)
-            frame_path = frames_dir / f"t{second:04d}.png"
+            t = round(n * step, 3)
+            frame_path = frames_dir / f"t{n:04d}.png"  # the sample's number, not its time
             cv2.imwrite(str(frame_path), filtered)
-            frames.append(SampledFrame(second=second, frame_path=frame_path))
-            second += 1
+            frames.append(SampledFrame(second=int(t) if t == int(t) else t, frame_path=frame_path))
+            n += 1
             if progress is not None:
-                progress("sampling", second, est_total)
+                progress("sampling", n, est_total)
         return frames
     finally:
         cap.release()
@@ -390,7 +397,7 @@ def write_excel(
     validations: list[FrameValidation],
     out_path: str | Path,
 ) -> Path:
-    """Write one row per sampled second from the validation results.
+    """Write one row per sampled frame from the validation results.
 
     parsed_value is written as a real number (float) so the column charts cleanly
     and avoids Excel's "number stored as text" warning. raw_reading and

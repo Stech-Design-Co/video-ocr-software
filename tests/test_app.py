@@ -22,6 +22,17 @@ class TestApp(unittest.TestCase):
         self.assertEqual(app._box(False, "empty")["elem_classes"], ["empty", "off"])
         self.assertEqual(app._box(True, "empty")["elem_classes"], ["empty"])
 
+    def test_time_labels(self):
+        self.assertEqual([app._mmss(t) for t in (0, 9, 9.5, 75, 61.333, 0.05)],
+                         ["00:00", "00:09", "00:09.5", "01:15", "01:01.333", "00:00.05"])
+
+    def test_edit_at_half_a_second_goes_to_its_own_frame(self):
+        rv = {"rows": [{"t": t, "frame": Path(f"t{i:04d}.png")} for i, t in enumerate((0, 0.5, 1))], "corr": {}}
+        app._edited([["00:00.5", "", "", "", "", "21.5"], ["00:01", "", "", "", "", None]], rv)
+        self.assertEqual(rv["corr"], {"t0001.png": "21.5"})
+        app._edited([["00:00.5", "", "", "", "", " "]], rv)
+        self.assertEqual(rv["corr"], {})
+
     def test_refresh_inputs_keeps_picks_that_still_exist(self):
         import tempfile
         with tempfile.TemporaryDirectory() as d:

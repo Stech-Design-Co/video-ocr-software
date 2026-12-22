@@ -3,6 +3,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import cv2
 import numpy as np
@@ -39,6 +40,9 @@ def make_video(path, seconds=4, fps=5):
 
 class PipelineTests(unittest.TestCase):
     def setUp(self):
+        smi = mock.patch.object(pipeline, "_nvidia_smi_query", return_value=None)  # 3-6 s a call
+        smi.start()
+        self.addCleanup(smi.stop)
         self._tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self._tmp.cleanup)
         self.tmp = Path(self._tmp.name)
@@ -63,6 +67,17 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("qwen-qwen3-vl-4b", self.run_video().parent.name)
         self.assertTrue(c.parent.name.endswith("_my-run"))
         self.assertTrue(a.parent.name.startswith("clip_"))
+
+    def test_time_is_seconds_at_any_rate(self):
+        # 4 s at 5 fps. 2.5/s = every 2nd frame; 2/s can't be cut evenly (every 2nd frame is 0.4 s); 9/s
+        # is more than the video has, so every frame (0.2 s) is read.
+        for rate, want in ((1, [0, 1, 2, 3]), (0.5, [0, 2]), (2.5, [0, 0.4, 0.8, 1.2]), (2, [0, 0.4, 0.8, 1.2]),
+                           (9, [0, 0.2, 0.4, 0.6])):
+            self.cfg.samples_per_second = rate
+            out = self.tmp / f"r{rate}"
+            out.mkdir()
+            got = [f.second for f in pipeline.sample_frames(self.video, self.cfg, out)]
+            self.assertEqual(got[:4], want, rate)
 
     def test_cache_hit_skips_engine(self):
         e1, e2 = Fake(), Fake()

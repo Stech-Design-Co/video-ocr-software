@@ -80,11 +80,12 @@ def run_rows(run: Path) -> list[dict]:
     at = lambda name, row: row[head.index(name)] if name in head and head.index(name) < len(row) else None
     out = []
     for r in rows[1:]:
-        if at("time_s", r) is None:
+        t = at("time_s", r)
+        if t is None:
             continue
         conf = at("read_confidence", r)
         out.append({
-            "t": int(at("time_s", r)),
+            "t": int(t) if t == int(t) else t,  # Excel hands whole numbers back as int or float
             "frame": Path(run) / "all_frames" / _text(at("frame", r)),
             "read": _reading(_text(at("raw_reading", r)), at("parsed_value", r)),
             "conf": conf if isinstance(conf, (int, float)) else None,
@@ -102,8 +103,8 @@ def _cell_value(text: str):
         return text
 
 
-def save_corrections(run: Path, corrections: dict[int, str]) -> Path:
-    """Write `corrections` (time_s -> typed value) into the run sheet's own `correction` column.
+def save_corrections(run: Path, corrections: dict[str, str]) -> Path:
+    """Write `corrections` (frame file name -> typed value) into the run sheet's own `correction` column.
 
     A cleared box clears its cell. Every other column is left as it is.
     """
@@ -117,9 +118,9 @@ def save_corrections(run: Path, corrections: dict[int, str]) -> Path:
         col = len(head) + 1
         ws.cell(1, col, "correction").font = Font(bold=True)
         ws.cell(1, col).fill = _HEAD_FILL
-    tcol = head.index("time_s") + 1
+    fcol = head.index("frame") + 1
     for row in range(2, ws.max_row + 1):
-        text = corrections.get(int(ws.cell(row, tcol).value), "").strip()
+        text = corrections.get(ws.cell(row, fcol).value, "").strip()
         ws.cell(row, col).value = _cell_value(text) if text else None
     if ws.max_row > 1 and not ws._charts:  # openpyxl may not carry the chart over a reload
         _add_chart(ws)
