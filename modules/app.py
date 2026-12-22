@@ -39,7 +39,7 @@ import session
 import uistate
 from pipeline import _fmt_hms
 
-VERSION = "v9.5.6"
+VERSION = "v9.5.9"
 
 SESSION = session.Session()     # the one scan at a time (single local user)
 
@@ -483,7 +483,9 @@ def _edited(df, rv):
             continue
         v = row[5]
         text = "" if v is None or v != v else str(v).strip()
-        name = names[row[0]]
+        name = names.get(row[0])
+        if name is None:  # an empty table's blank row
+            continue
         if text:
             rv["corr"][name] = text
         else:

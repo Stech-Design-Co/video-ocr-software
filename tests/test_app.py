@@ -30,6 +30,8 @@ class TestApp(unittest.TestCase):
         rv = {"rows": [{"t": t, "frame": Path(f"t{i:04d}.png")} for i, t in enumerate((0, 0.5, 1))], "corr": {}}
         app._edited([["00:00.5", "", "", "", "", "21.5"], ["00:01", "", "", "", "", None]], rv)
         self.assertEqual(rv["corr"], {"t0001.png": "21.5"})
+        app._edited([[""] * 6], rv)  # what an empty table sends
+        self.assertEqual(rv["corr"], {"t0001.png": "21.5"})
         app._edited([["00:00.5", "", "", "", "", " "]], rv)
         self.assertEqual(rv["corr"], {})
 

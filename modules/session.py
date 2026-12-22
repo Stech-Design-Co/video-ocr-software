@@ -99,6 +99,7 @@ class Session:
             self._swap.wait()
             self._swap.clear()
 
+        last = "error", {"message": "The scan stopped unexpectedly."}
         try:
             for i, video in enumerate(videos, start=1):
                 emit("video", {"name": video.name, "i": i, "n": len(videos)})
@@ -117,8 +118,10 @@ class Session:
         except Exception as exc:  # surface failures loudly (HARD RULE #4)
             last = "error", {"message": f"{type(exc).__name__}: {exc}"}
         finally:
-            self._free()
-        emit(*last)
+            try:
+                self._free()
+            finally:
+                emit(*last)  # always: the front end waits for it
 
     def resume(self) -> None:
         """The user has loaded the second-opinion model: go on."""

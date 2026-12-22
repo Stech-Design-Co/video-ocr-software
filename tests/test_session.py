@@ -98,6 +98,15 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(self.finish()[-1], ("error", {"message": "RuntimeError: killed"}))
         self.server.stop.assert_called_once()
 
+    def test_the_last_event_comes_even_if_the_server_will_not_stop(self):
+        self.server.stop.side_effect = OSError("stuck")
+        with mock.patch("threading.excepthook"):  # the worker thread reports it on stderr
+            self.start()
+            self.assertEqual(self.finish()[-1][0], "done")
+        self.server.stop.side_effect = None
+        self.start()  # and the session is free again
+        self.assertEqual(self.finish()[-1][0], "done")
+
     def test_everything_else_is_refused_during_a_scan(self):
         hold, reading = threading.Event(), threading.Event()
 
