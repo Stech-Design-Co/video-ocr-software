@@ -152,14 +152,14 @@ def _temporal_outliers(
 
 def validate(
     backend_results: list[ReadResult],
-    judge_results: list[ReadResult] | None,
+    judge_results: list[ReadResult | None] | None,
     cfg: Config,
 ) -> list[FrameValidation]:
     """Run the toggleable post-pass over all readings (pure - no frame I/O).
 
     parsed_value is always populated by the always-on normalize(); checks run
     only when enabled. The judge compares an independent model's read, never the
-    same model. Nothing is corrected, smoothed, or removed (HARD RULE #2).
+    same model; a None in its list is a frame it never read (columns left blank). Nothing is corrected, smoothed, or removed (HARD RULE #2).
     """
     v = cfg.validation
     mask, neg = cfg.format_mask, cfg.allow_negative
@@ -223,7 +223,7 @@ def validate(
             else:
                 fv.temporal_check = "OK"
 
-        if v.judge and judge_results is not None:
+        if v.judge and judge_results is not None and judge_results[i] is not None:
             jr = judge_results[i]
             fv.judge_raw = jr.raw_text
             jval, _ = normalize(jr.raw_text, mask, neg)

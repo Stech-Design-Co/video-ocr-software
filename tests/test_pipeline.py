@@ -1,6 +1,7 @@
 """Pipeline: run folders, read cache and resume, Excel output, run.log (fake engine, synthetic video)."""
 import sys
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -148,6 +149,28 @@ class PipelineTests(unittest.TestCase):
     def test_none_confidence_is_na(self):
         out = self.run_video(Fake(conf=None))
         self.assertEqual(load_workbook(out).active.cell(2, 13).value, "N/A")
+
+    def test_cancel_during_second_opinion_keeps_every_reading(self):
+        self.cfg.validation.judge = True
+        cancel = threading.Event()
+        judge = Fake()
+        judge.engine_name = "fake:judge"
+
+        def progress(stage, cur, total):
+            if stage == "judging" and cur == 1:
+                cancel.set()
+
+        with self.assertRaises(pipeline.Cancelled) as c:
+            self.run_video(judge_engine=judge, progress=progress, cancel=cancel)
+        out = pipeline.finalize_partial(c.exception.partial)
+        head, *rows = load_workbook(out).active.iter_rows(values_only=True)
+        col = lambda name: [r[head.index(name)] for r in rows]
+        raw = col("raw_reading")
+        self.assertTrue(len(raw) == 4 and all(raw), raw)
+        self.assertEqual(col("judge_reading"), [raw[0], None, None, None])
+        self.assertEqual(col("judge"), ["agree", None, None, None])
+        self.assertEqual(col("confidence"), [1, "N/A", "N/A", "N/A"])
+        self.assertIn("4 of 4 frames read, 1 with a second opinion", (out.parent / "settings.txt").read_text())
 
     def test_run_log_written(self):
         out = self.run_video()

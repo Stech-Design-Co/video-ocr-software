@@ -604,8 +604,8 @@ def _write_settings_header(path: Path, video_path: Path, cfg: Config) -> None:
 def finalize_partial(partial: PartialRun) -> Path:
     """Write a clearly-stamped PARTIAL Excel from a cancelled run's completed reads.
 
-    Validates only the frames that were actually read (judge results aligned to
-    whatever completed). The file is named <name>_PARTIAL.xlsx and both the sheet
+    Keeps every frame the reader finished; frames the second opinion had not reached
+    have blank judge columns. The file is named <name>_PARTIAL.xlsx and both the sheet
     and settings.txt are stamped, so a partial is never mistaken for a full run.
     """
     cfg = partial.cfg
@@ -613,8 +613,7 @@ def finalize_partial(partial: PartialRun) -> Path:
     frames = partial.frames[:len(results)]  # only frames actually read
     jr = partial.judge_results
     if jr is not None:
-        m = min(len(results), len(jr), len(frames))
-        results, jr, frames = results[:m], jr[:m], frames[:m]
+        jr = jr + [None] * (len(results) - len(jr))
     validations = validate(results, jr, cfg)
 
     flagged_dir = partial.base / "flagged_frames"
@@ -623,7 +622,8 @@ def finalize_partial(partial: PartialRun) -> Path:
         if fv.flagged:
             shutil.copy2(sf.frame_path, flagged_dir / sf.frame_path.name)
 
-    stamp = f"CANCELLED - PARTIAL ({len(results)} of {len(partial.frames)} frames read)"
+    stamp = f"CANCELLED - PARTIAL ({len(results)} of {len(partial.frames)} frames read"
+    stamp += f", {len(partial.judge_results)} with a second opinion)" if jr is not None else ")"
     with partial.settings_path.open("a", encoding="utf-8") as f:
         f.write(stamp + "\n")
 
