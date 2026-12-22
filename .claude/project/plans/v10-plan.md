@@ -142,7 +142,7 @@ Under **More options** (folded by default):
 - [x] After a cancel: **Save partial results** writes `<run>_PARTIAL.xlsx`, and **Discard partial** writes nothing
 - [x] Manual model swap (remote only): the scan pauses, and **Continue (second-opinion model loaded)** resumes it
 - [x] Errors show as `ERROR - <type>: <message>`, and the scan stops there
-- [ ] **Open spreadsheet**, **Open run folder** and **Review results** buttons; the first two say so when there's nothing to open yet
+- [x] **Open spreadsheet**, **Open run folder** and **Review results** buttons; the first two say so when there's nothing to open yet
 - [x] When a scan ends, the model server stops and video memory is freed
 
 ### 3.4 Review results
@@ -172,7 +172,7 @@ Under **More options** (folded by default):
 - [x] **Use a remote server instead of the models on this computer** (`backend`). When on, it shows Base URL, Reader model id,
       Second-opinion model id, API key (hidden) and Second-opinion model swap (auto / manual)
 - [x] Theme: Dark (default) or Light, applied at once and at the next start
-- [ ] **Check GPU** with its green, yellow or warning answer
+- [x] **Check GPU** with its green, yellow or warning answer
 - [x] **Back to Scan a video**
 - [x] `ui_settings.json` beside the app keeps the same five keys: `input_dir`, `outputs_dir`, `models_dir`, `theme`, `live_open`
 - [x] The API key is never written to disk, a log or a command line. (Today it isn't saved or logged)
