@@ -96,9 +96,10 @@ class TestApp(unittest.TestCase):
 
     def test_pick_folder(self):
         from unittest import mock
-        with mock.patch("tkinter.filedialog.askdirectory", return_value="C:/Lab/Videos"):
+        # plain functions: a Mock would keep the Tk window alive, and freeing it on another thread kills Python
+        with mock.patch("tkinter.filedialog.askdirectory", lambda **k: "C:/Lab/Videos"):
             self.assertEqual(app._pick_folder("old"), "C:\\Lab\\Videos")  # Windows separators
-        with mock.patch("tkinter.filedialog.askdirectory", return_value=""):
+        with mock.patch("tkinter.filedialog.askdirectory", lambda **k: ""):
             self.assertEqual(app._pick_folder("old"), "old")  # Cancel keeps the folder
 
 

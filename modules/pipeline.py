@@ -835,7 +835,7 @@ def process_video(
         _log(f"total: {_fmt_hms(time.perf_counter() - run_t0)}")
         return out_path
     except Cancelled as c:
-        of = f"about {c.expected}" if c.expected else str(len(frames))
+        of = f"about {c.expected}" if c.expected else str(len(frames) or "an unknown number of")
         partial = PartialRun(
             cfg=cfg, base=base, settings_path=settings_path,
             frames=list(frames), results=list(results),

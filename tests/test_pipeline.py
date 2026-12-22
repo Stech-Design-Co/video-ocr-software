@@ -232,6 +232,13 @@ class PipelineTests(unittest.TestCase):
         pipeline.finalize_partial(c.exception.partial)
         self.assertIn("of about 25 frames read)", c.exception.partial.settings_path.read_text(encoding="utf-8"))
 
+    def test_cancel_before_the_first_frame(self):
+        cancel, log = threading.Event(), []
+        cancel.set()
+        with self.assertRaises(pipeline.Cancelled):
+            self.run_video(cancel=cancel, log=log.append)
+        self.assertIn("(0 of an unknown number of frames read)", log[-1])
+
     def test_cancel_while_still_sampling(self):
         cancel = threading.Event()
         with self.assertRaises(pipeline.Cancelled) as c:
