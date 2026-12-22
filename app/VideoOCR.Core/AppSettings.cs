@@ -14,13 +14,13 @@ public sealed class AppSettings
 
     static readonly JsonSerializerOptions Format = new()
     {
-        WriteIndented = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        WriteIndented = true, RespectNullableAnnotations = true, Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
     /// <summary>The saved settings; a missing or broken file gives the defaults.</summary>
     public static AppSettings Load(string path)
     {
-        try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path)) ?? new(); }
+        try { return JsonSerializer.Deserialize<AppSettings>(File.ReadAllText(path), Format) ?? new(); }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { return new(); }
     }
 

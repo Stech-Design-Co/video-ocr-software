@@ -18,7 +18,7 @@ public partial class WindowTests
     string _tmp = "";
     Process _app = null!;
     AutomationElement _window = null!;
-    string _downloadStep = "0.1";
+    string _downloadStep = "0.1", _loadTime = "0";
 
     // --- driving the window ---
     void Launch(AppSettings? saved = null)
@@ -36,7 +36,7 @@ public partial class WindowTests
     Process StartProcess() => Process.Start(new ProcessStartInfo(Path.Combine(AppFolder, "VideoOCR.exe"))
     {
         UseShellExecute = false,
-        Environment = { ["VIDEOOCR_ENGINE"] = $"{Fixture.Python}|{Fixture.FakeHost}", ["VIDEOOCR_HOME"] = _tmp, ["FAKE_DOWNLOAD_STEP"] = _downloadStep },
+        Environment = { ["VIDEOOCR_ENGINE"] = $"{Fixture.Python}|{Fixture.FakeHost}", ["VIDEOOCR_HOME"] = _tmp, ["FAKE_DOWNLOAD_STEP"] = _downloadStep, ["FAKE_LOAD_TIME"] = _loadTime },
     })!;
 
     void Start()

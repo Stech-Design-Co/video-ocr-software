@@ -7,6 +7,7 @@ evidence: a person corrects, the app never does).
 from __future__ import annotations
 
 import json
+import math
 import os
 from pathlib import Path
 
@@ -100,7 +101,7 @@ def open_folder(folder: Path) -> list[Path]:
 
 
 def _text(v) -> str:
-    return "" if v is None else f"{v:g}" if isinstance(v, float) else str(v)
+    return "" if v is None else f"{v:.15g}" if isinstance(v, float) else str(v)
 
 
 def _reading(raw: str, parsed) -> str:
@@ -141,9 +142,10 @@ def run_rows(run: Path) -> list[dict]:
 def _cell_value(text: str):
     """A typed correction as a number when it is one (so a sheet can chart or score it), else text."""
     try:
-        return float(text)
+        v = float(text)
     except ValueError:
         return text
+    return v if math.isfinite(v) else text  # Excel can't open a sheet with a nan or inf in it
 
 
 def save_corrections(run: Path, corrections: dict[str, str]) -> Path:

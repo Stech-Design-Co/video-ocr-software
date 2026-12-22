@@ -104,6 +104,12 @@ class CorrectionsTest(unittest.TestCase):
         self.assertTrue(ws.conditional_formatting)
         self.assertEqual([r["corr"] for r in uistate.run_rows(self.run)], ["", "21.5", "n/a"])
 
+    def test_odd_and_long_corrections_come_back_as_typed(self):
+        typed = {"t0000.png": "nan", "t0001.png": "1234567.25", "t0002.png": "inf"}
+        uistate.save_corrections(self.run, typed)
+        self.assertEqual([r["corr"] for r in uistate.run_rows(self.run)], list(typed.values()))
+        self.assertEqual([c.data_type for c in list(load_workbook(self.sheet).active.columns)[-1][1:]], ["s", "n", "s"])
+
     def test_saving_again_reuses_the_column_and_blank_clears(self):
         uistate.save_corrections(self.run, {"t0001.png": "21.5"})
         uistate.save_corrections(self.run, {"t0001.png": "  ", "t0000.png": "20.0"})

@@ -125,6 +125,8 @@ public class CoreTests
         Assert.AreEqual("dark", AppSettings.Load(file).Theme, "no file");
         File.WriteAllText(file, "{broken");
         Assert.AreEqual("Outputs", AppSettings.Load(file).OutputsDir, "broken file");
+        File.WriteAllText(file, """{"outputs_dir": null}""");
+        Assert.AreEqual("Outputs", AppSettings.Load(file).OutputsDir, "a null");
         new AppSettings { InputDir = @"D:\é", Theme = "light", LiveOpen = false }.Save(file);
         CollectionAssert.AreEquivalent(new[] { "input_dir", "outputs_dir", "models_dir", "theme", "live_open" },
             JsonNode.Parse(File.ReadAllText(file))!.AsObject().Select(p => p.Key).ToArray());

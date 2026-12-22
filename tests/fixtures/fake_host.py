@@ -42,6 +42,11 @@ def download(folder, name, progress):
         time.sleep(float(os.environ.get("FAKE_DOWNLOAD_STEP", 0.1)))
 
 
+def slow_rows(run, load=host.uistate.run_rows):
+    time.sleep(float(os.environ.get("FAKE_LOAD_TIME", 0)))
+    return load(run)
+
+
 def heard(lines):
     for line in lines:
         print("COMMAND " + line.strip(), file=sys.stderr, flush=True)
@@ -49,5 +54,6 @@ def heard(lines):
 
 
 host.models.download = download
+host.uistate.run_rows = slow_rows
 host._IN = heard(host._IN)
 host.main()

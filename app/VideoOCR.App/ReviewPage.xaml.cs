@@ -63,7 +63,7 @@ public sealed partial class ReviewPage : UserControl
             var show = keep || (_folder is not null && _run is not null && runs.Contains(_run)) ? _run : runs.FirstOrDefault();
             ShowRuns(runs, show);
             if (runs.Count == 0) (_run, _rows, _saved) = (null, [], []);
-            else if (!keep) await LoadAsync(show!);
+            else if (!keep && !await LoadAsync(show!)) ShowRuns(runs, _run);
         }
         catch (EngineException e)
         {
@@ -103,7 +103,11 @@ public sealed partial class ReviewPage : UserControl
         {
             var runs = await RunsAsync(folder);
             _folder = folder;
-            await LoadAsync(runs[0]);
+            if (!await LoadAsync(runs[0]))
+            {
+                _folder = before;
+                return;
+            }
             ShowFolder();
             ShowRuns(runs, runs[0]);
         }
@@ -128,9 +132,12 @@ public sealed partial class ReviewPage : UserControl
         if (await LeaveFolderAsync()) await OpenAsync();
     }
 
-    async Task LoadAsync(RunItem run)
+    /// <summary>Shows a run. False when something was typed in the old one meanwhile: a long run takes seconds to load.</summary>
+    async Task<bool> LoadAsync(RunItem run)
     {
+        var (old, before) = (_run, Typed());
         var reply = await App.Window.AskAsync("runs.load", new() { ["run"] = run.Path });
+        if (_run == old && Typed() is var now && (now.Count != before.Count || now.Any(c => before.GetValueOrDefault(c.Key) != c.Value))) return false;
         _rows = [.. reply["rows"]!.AsArray().Select(r => Reading.FromJson<ReviewRow>(r!))];
         foreach (var row in _rows) ((Reading)row).PropertyChanged += (_, _) => ShowCorrectionCount();
         _saved = Typed();
@@ -141,6 +148,7 @@ public sealed partial class ReviewPage : UserControl
         Preview.Source = null;
         ShowTable();
         ShowCorrectionCount();
+        return true;
     }
 
     void ShowTable()

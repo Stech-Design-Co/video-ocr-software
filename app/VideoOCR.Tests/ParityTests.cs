@@ -271,6 +271,22 @@ public partial class WindowTests
     }
 
     [TestMethod]
+    public void ACorrectionTypedWhileTheRunLoadsAgainIsKept()
+    {
+        _loadTime = "2";
+        Launch();
+        Fixture.MakeRun(Out, "run");
+        OpenReview();
+        Page("NavScan");
+        Page("NavReview");
+        Correct("00:01", "9.5"); // the rows from before are still on screen
+        Thread.Sleep(3500);
+        Assert.AreEqual("9.5", Correction("00:01"));
+        Press("SaveButton");
+        Wait("saved", () => Text("Message").StartsWith("Saved 1 corrections"));
+    }
+
+    [TestMethod]
     public void ASheetOpenInExcelIsSaidAndNothingIsLost()
     {
         Launch();
