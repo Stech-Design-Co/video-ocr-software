@@ -55,7 +55,10 @@ def download(models_dir: str | Path, name: str, progress=None) -> None:
 
         def watch() -> None:
             while not done.wait(1):
-                progress(min(_on_disk(folder), total), total)
+                try:
+                    progress(min(_on_disk(folder), total), total)
+                except OSError:  # a finished file was renamed while it was being measured
+                    pass
 
         watcher = threading.Thread(target=watch, daemon=True)
         watcher.start()

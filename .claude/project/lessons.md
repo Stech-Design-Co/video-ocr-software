@@ -133,3 +133,13 @@ do not drive the Windows folder picker reliably: test what the app does with its
 - The built-in browser pane cannot run page scripts while the session's window is closed. Headless
   Edge driven over the DevTools protocol (`websockets` already ships with Gradio) works, including
   real key presses (scratch helper `cdp.py` pattern).
+
+## WinUI 3 window (v10, 2026-12-22)
+- `picker.SuggestedStartFolder` only counts the first time: after that Windows opens the last-used folder.
+  `SuggestedFolder` always opens where it says.
+- A TextBox keeps DoubleTapped to itself, so a handler in XAML never runs. Listen on a parent with
+  `AddHandler(DoubleTappedEvent, …, handledEventsToo: true)`.
+- "Select all on focus" queued on the dispatcher can run after the first keys and wipe them. The first key
+  has to do the selecting itself (`SelectOnce` in ReviewPage).
+- Every engine reply already has an `ok` field. A command that returns its own `ok` reads as a failure.
+- Building the test project does not rebuild the app. Build `app/VideoOCR.App` first, or the tests drive the old one.

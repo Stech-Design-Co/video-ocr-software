@@ -98,6 +98,28 @@ public partial class WindowTests
     }
 
     [TestMethod]
+    public void OnlyTheRunAskedForLastIsShown()
+    {
+        _loadTime = "2";
+        Launch();
+        Fixture.MakeRun(Out, "older", 100);
+        Fixture.MakeRun(Out, "mine");
+        var run = Fixture.MakeRun(_tmp, "elsewhere");
+        OpenReview();
+        WaitPicked("mine");
+        OpenFolder(run);
+        Wait("it to be loading", () => ((string)Sent("runs.load")!["run"]!).EndsWith("elsewhere"));
+        Choose("RunPick", "older");
+        Thread.Sleep(5000);
+        WaitPicked("older");
+        Assert.IsNull(Look("BackToRunsButton"));
+        Correct("00:01", "9.5");
+        Press("SaveButton");
+        Wait("saved", () => Text("Message").StartsWith("Saved 1 corrections"));
+        StringAssert.EndsWith((string)Sent("runs.save_corrections")!["run"]!, "older");
+    }
+
+    [TestMethod]
     public void AFolderThatCannotBeOpenedOrSavedIsSaid()
     {
         Launch();

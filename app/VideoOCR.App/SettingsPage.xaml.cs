@@ -84,7 +84,7 @@ public sealed partial class SettingsPage : UserControl
         if ((s.InputDir, s.OutputsDir, s.ModelsDir) == (InputDir.Text, OutputsDir.Text, ModelsDir.Text)) return;
         (s.InputDir, s.OutputsDir, s.ModelsDir) = (InputDir.Text, OutputsDir.Text, ModelsDir.Text);
         FolderNote.Text = Main.SaveSettings() ?? "Saved.";
-        if (s.InputDir != "" && !Directory.Exists(s.InputDir)) FolderNote.Text += " Input folder not found: check the path.";
+        if (s.InputDir != "" && !Directory.Exists(Main.InputDir)) FolderNote.Text += " Input folder not found: check the path.";
         if (!Directory.Exists(Main.ModelsDir)) FolderNote.Text += " Model storage folder not found: check the path, or download models below.";
         Main.Scan.RefreshVideos();
         await RefreshModelsAsync();

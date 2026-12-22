@@ -19,7 +19,7 @@ What's next, in order. One heavy job at a time on the laptop (GPU runs alone).
    scoring sharpness on shrunk frames. 768 px stays an option only: one new miss was not flagged there.
    Exact-match accuracy is ~63% at every frame size: the validated reference often sits at a different moment
    than the sampled frame.
-   v10 base migration, built 2026-12-22 on `night/2026-12-22-v10` (state.md). To do: review by hand, then
+   v10 base migration, built 2026-12-22 on `night/2026-12-22-v10` (state.md). Checked against v9.5.9 on `night/2026-12-22-v10-checks`. To do: review by hand, then
    pieces 11 and 12 of `plans/v10-plan.md`.
 5. End goal (Sid, 2026-12-20): a fully native app, no Python, Gradio or browser. Language open (C++, C#,
    Rust). Reason: non-native apps load the system for no reason. Scan speed gains nothing from it (the

@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-[assembly: Parallelize(Workers = 6, Scope = ExecutionScope.MethodLevel)] // each window has a home folder of its own
+[assembly: Parallelize(Workers = 4, Scope = ExecutionScope.MethodLevel)] // each window has a home folder of its own
 
 namespace VideoOCR.Tests;
 

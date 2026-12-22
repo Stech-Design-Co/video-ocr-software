@@ -19,7 +19,7 @@ public sealed partial class MainWindow : Window
     int _healthRun;
 
     public AppSettings Saved { get; } = AppSettings.Load(SettingsFile);
-    public string InputDir => Saved.InputDir;
+    public string InputDir => Saved.InputDir == "" ? "" : AppSettings.FullPath(AppFolder, Saved.InputDir);
     public string OutputsDir => AppSettings.FullPath(AppFolder, Saved.OutputsDir);
     public string ModelsDir => AppSettings.FullPath(AppFolder, Saved.ModelsDir);
 

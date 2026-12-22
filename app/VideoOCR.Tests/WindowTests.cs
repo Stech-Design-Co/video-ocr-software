@@ -240,7 +240,9 @@ public partial class WindowTests
         foreach (AutomationElement v in Videos()) Pattern<SelectionItemPattern>(v, SelectionItemPattern.Pattern).AddToSelection();
         SlowReads(0.8);
         Press("StartButton");
-        Wait("the second video", () => Text("Status").Contains("(2 of 2)"), 30);
+        var seen = new HashSet<string>();
+        try { Wait("the second video", () => { seen.Add(Text("Status")); return Text("Status").Contains("(2 of 2)"); }, 30); }
+        catch (TimeoutException) { Assert.Fail(string.Join("\n", seen) + "\n" + Sent("scan.start")); }
         int most = 0;
         Wait("Done", () =>
         {

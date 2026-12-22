@@ -18,6 +18,7 @@ public sealed partial class ReviewPage : UserControl
     Dictionary<string, string> _saved = [];  // corrections in the sheet, by frame file name
     RunItem? _run;
     string? _folder;                         // opened with "Open a results folder…"; null shows the output folder
+    int _loads;                              // counts requests to load a run: only the newest may show
     bool _filling;                           // the page is setting its own controls: not a user's choice
 
     public ReviewPage()
@@ -32,7 +33,8 @@ public sealed partial class ReviewPage : UserControl
     }
 
     Dictionary<string, string> Typed() =>
-        _rows.Where(r => r.Correction.Trim() != "").ToDictionary(r => System.IO.Path.GetFileName(r.Frame), r => r.Correction.Trim());
+        _rows.Where(r => r.Correction.Trim() != "").GroupBy(r => System.IO.Path.GetFileName(r.Frame)) // grouped: a row copied in Excel has the same frame
+            .ToDictionary(g => g.Key, g => g.Last().Correction.Trim());
 
     public bool Unsaved
     {
@@ -55,15 +57,17 @@ public sealed partial class ReviewPage : UserControl
     public async Task OpenAsync()
     {
         ShowFolder();
+        var folder = _folder;
         try
         {
-            var runs = await RunsAsync(_folder);
+            var runs = await RunsAsync(folder);
+            if (folder != _folder) return; // another folder was opened meanwhile
             bool keep = _run is not null && Unsaved;
             if (keep && !runs.Contains(_run!)) runs.Insert(0, _run!);
             var show = keep || (_folder is not null && _run is not null && runs.Contains(_run)) ? _run : runs.FirstOrDefault();
             ShowRuns(runs, show);
             if (runs.Count == 0) (_run, _rows, _saved) = (null, [], []);
-            else if (!keep && !await LoadAsync(show!)) ShowRuns(runs, _run);
+            else if (!keep && !await LoadAsync(show!, folder)) ShowRuns(runs, _run);
         }
         catch (EngineException e)
         {
@@ -98,22 +102,15 @@ public sealed partial class ReviewPage : UserControl
     async void OpenFolderClicked(object sender, RoutedEventArgs e)
     {
         if (await App.Window.PickFolderAsync(_folder ?? App.Window.OutputsDir) is not { } folder || !await MayLeaveAsync()) return;
-        var before = _folder;
         try
         {
             var runs = await RunsAsync(folder);
-            _folder = folder;
-            if (!await LoadAsync(runs[0]))
-            {
-                _folder = before;
-                return;
-            }
+            if (!await LoadAsync(runs[0], folder)) return;
             ShowFolder();
             ShowRuns(runs, runs[0]);
         }
         catch (EngineException x) // the page stays as it was
         {
-            _folder = before;
             ShowFolder(x.Message);
         }
     }
@@ -124,6 +121,8 @@ public sealed partial class ReviewPage : UserControl
         if (_folder is null) return true;
         if (!await MayLeaveAsync()) return false;
         (_folder, _run, _rows, _saved) = (null, null, [], []);
+        Table.ItemsSource = null;
+        _loads++;
         return true;
     }
 
@@ -132,16 +131,18 @@ public sealed partial class ReviewPage : UserControl
         if (await LeaveFolderAsync()) await OpenAsync();
     }
 
-    /// <summary>Shows a run. False when something was typed in the old one meanwhile: a long run takes seconds to load.</summary>
-    async Task<bool> LoadAsync(RunItem run)
+    /// <summary>Shows a run of `folder` (null: the output folder). A long run takes seconds to load: false when another one
+    /// was asked for meanwhile, or something was typed in the one on screen.</summary>
+    async Task<bool> LoadAsync(RunItem run, string? folder)
     {
-        var (old, before) = (_run, Typed());
+        int load = ++_loads;
+        var before = Typed();
         var reply = await App.Window.AskAsync("runs.load", new() { ["run"] = run.Path });
-        if (_run == old && Typed() is var now && (now.Count != before.Count || now.Any(c => before.GetValueOrDefault(c.Key) != c.Value))) return false;
+        if (load != _loads || Typed() is var now && (now.Count != before.Count || now.Any(c => before.GetValueOrDefault(c.Key) != c.Value))) return false;
         _rows = [.. reply["rows"]!.AsArray().Select(r => Reading.FromJson<ReviewRow>(r!))];
         foreach (var row in _rows) ((Reading)row).PropertyChanged += (_, _) => ShowCorrectionCount();
         _saved = Typed();
-        _run = run;
+        (_run, _folder) = (run, folder);
         int missing = (int)reply["missing"]!;
         Message.Text = _folder is null || missing == 0 ? "" : $"{missing} of {_rows.Count} frames are missing from this folder.";
         PreviewText.Text = Hint;
@@ -174,7 +175,7 @@ public sealed partial class ReviewPage : UserControl
         if (_filling || RunPick.SelectedItem is not RunItem run || run == _run) return;
         try
         {
-            if (await MayLeaveAsync()) await LoadAsync(run);
+            if (await MayLeaveAsync()) await LoadAsync(run, _folder);
         }
         catch (EngineException x)
         {

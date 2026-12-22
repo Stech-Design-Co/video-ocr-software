@@ -334,8 +334,12 @@ public partial class WindowTests
         Thread.Sleep(300);
         Assert.IsFalse(_app.HasExited);
         Assert.IsFalse(Enabled("RemoveButton"));
-        Pattern<WindowPattern>(_window, WindowPattern.Pattern).Close();
-        Press(Named("Stop and close"));
+        Press(Wait("the question again", () => // closing is ignored while the first question fades
+        {
+            Pattern<WindowPattern>(_window, WindowPattern.Pattern).Close();
+            Thread.Sleep(300);
+            return _window.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, "Stop and close"));
+        }));
         Assert.IsTrue(_app.WaitForExit(10_000));
     }
 

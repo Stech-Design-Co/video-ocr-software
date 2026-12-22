@@ -184,6 +184,9 @@ def _put_corrections(wb, corrections: dict[str, str]) -> None:
     fcol = head.index("frame") + 1
     for row in range(2, ws.max_row + 1):
         text = corrections.get(ws.cell(row, fcol).value, "").strip()
-        ws.cell(row, col).value = _cell_value(text) if text else None
+        cell = ws.cell(row, col)
+        cell.value = _cell_value(text) if text else None
+        if isinstance(cell.value, str):
+            cell.data_type = "s"  # "=24.5" is what was typed, not a formula
     if ws.max_row > 1 and not ws._charts:  # openpyxl may not carry the chart over a reload
         _add_chart(ws)
