@@ -314,6 +314,7 @@ public partial class WindowTests
         Wait("progress", () => Text("ModelNote").Contains("of 10.0 GB"));
         Pattern<WindowPattern>(_window, WindowPattern.Pattern).Close();
         Press(Named("Keep downloading"));
+        Wait("the question to go", () => _window.FindFirst(TreeScope.Descendants, new PropertyCondition(AutomationElement.NameProperty, "Keep downloading")) is null);
         Thread.Sleep(300);
         Assert.IsFalse(_app.HasExited);
         Assert.IsFalse(Enabled("RemoveButton"));
