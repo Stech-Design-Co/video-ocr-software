@@ -150,3 +150,20 @@ class PipelineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class FrameSizeTests(unittest.TestCase):
+    def test_shrinks_to_long_side_and_never_enlarges(self):
+        with tempfile.TemporaryDirectory() as d:
+            d = Path(d)
+            w = cv2.VideoWriter(str(d / "big.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 5, (320, 180))
+            for _ in range(10):
+                w.write(np.full((180, 320, 3), 90, np.uint8))
+            w.release()
+            for side, want in ((160, (90, 160)), (0, (180, 320)), (1024, (180, 320))):
+                out = d / f"f{side}"
+                out.mkdir()
+                cfg = Config()
+                cfg.frame_long_side = side
+                frames = pipeline.sample_frames(d / "big.mp4", cfg, out)
+                self.assertEqual(cv2.imread(str(frames[0].frame_path)).shape[:2], want, side)

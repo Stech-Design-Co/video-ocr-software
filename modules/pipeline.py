@@ -275,6 +275,10 @@ def sample_frames(
                 break
             # Apply the selected filter now: the file on disk IS the model input.
             filtered = apply_filter(best_frame, cfg.filter_name, cfg.filter_params)
+            h, w = filtered.shape[:2]
+            if cfg.frame_long_side and max(h, w) > cfg.frame_long_side:  # shrink only, never enlarge
+                k = cfg.frame_long_side / max(h, w)
+                filtered = cv2.resize(filtered, (round(w * k), round(h * k)), interpolation=cv2.INTER_AREA)
             frame_path = frames_dir / f"t{second:04d}.png"
             cv2.imwrite(str(frame_path), filtered)
             frames.append(SampledFrame(second=second, frame_path=frame_path))
@@ -544,6 +548,7 @@ def _write_settings_header(path: Path, video_path: Path, cfg: Config) -> None:
         "",
         "[filtering]",
         f"filter_name: {cfg.filter_name}",
+        f"frame_long_side: {cfg.frame_long_side or 'full size'}",
         "",
         "[reading/format]",
         f"format_mask: {cfg.format_mask}",

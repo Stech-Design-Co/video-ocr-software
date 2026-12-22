@@ -49,7 +49,7 @@ Same window as the app, served at `http://127.0.0.1:7860` (`VIDEOOCR_PORT` chang
 
 The sidebar has three pages, plus **Settings** at the bottom. The bottom of the sidebar also says **Ready**, or what is missing (no GPU found, a model not downloaded).
 
-1. **Scan a video.** Drop in one or more videos (or pick them from your input folder; the list updates when you open the page, or with **↻ Refresh list**), set the reading format (default `NN.N`, e.g. `24.6`), choose the checks, and click **Start scan**. Crop or trim the video to the display first; there is no in-app cropping. **More options** holds the model choice, frame rate, frame pick, filter and jump sensitivity.
+1. **Scan a video.** Drop in one or more videos (or pick them from your input folder; the list updates when you open the page, or with **↻ Refresh list**), set the reading format (default `NN.N`, e.g. `24.6`), choose the checks and the frame size, and click **Start scan**. Crop or trim the video to the display first; there is no in-app cropping. **More options** holds the model choice, frame rate, frame pick, filter and jump sensitivity.
 2. **Live progress.** Shows the stage, a progress bar, readings and flags so far, and the run log. The readings table can be folded away (the app remembers). **Cancel** offers to discard or save partial results. **Open spreadsheet** and **Open run folder** open the results in Windows.
 3. **Review results.** Opens on the newest run in your output folder (**↻ Refresh runs** looks again; the Run list holds the older ones). Each row shows the time, the frame, the model's reading in large type, its confidence, any flags, and a box for a correction: click it and type, as in a spreadsheet (typing replaces what is there; double-click to edit it instead). Show flagged rows only or everything, sort by any column, click a frame to enlarge it, and **Save corrections** (top right).
 4. **Settings.** Input, output and model storage folders (**Browse…** or paste a full path; saved as you go); download or remove models; use a remote model server instead; light or dark theme.
@@ -63,6 +63,7 @@ All settings are explicit: nothing is inferred from the video or filename. Defau
 | Frames read per second | `1.0` | Sampling rate along the video's timeline. |
 | Pick the frame by | sharpest | Sharpest frame in each second (variance of Laplacian), or the first. |
 | Image filter | none | Greyscale, contrast (CLAHE), black and white, adaptive threshold. |
+| Frame size | 1024 px long side | Each frame is shrunk before it is saved and read (never enlarged). Full size, 1024 or 768. On 1,915 hand-checked frames, 1024 read about 2.7x faster and changed 3 readings, all flagged; 768 read about 3.4x faster and left 1 of its 3 changes unflagged. Changes only happen on frames caught mid-change, by 0.1 to 0.2. |
 | Reading format | `NN.N` | Expected digit/decimal pattern. |
 | Negative numbers | off | Whether a leading minus sign is valid. |
 | Reader model | `qwen3.5-9b` | Bundled choices: `qwen3.5-9b`, `qwen3-vl-8b`, `glm-4.6v-flash`. |

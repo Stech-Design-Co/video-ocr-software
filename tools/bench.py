@@ -12,6 +12,8 @@ model sees exactly the image behind the hand-checked value. Results go to lab-da
 --clean (with either form): frames are sampled from the video the way the app does it
 (sharpest frame per second, unfiltered) instead of the debug frames, which carry V6's reading
 in a banner. Results go to lab-data-archive/bench-clean/.
+--size N (with either form): shrink each frame to an N-pixel long side before it is sent (never
+enlarged); results go to <out>-sN/. Prompt tokens are recorded per frame.
 --masked: the same debug frames with the banner painted black (lab-data-archive/bench-masked/), to test
 whether the models were reading V6's text.
 """
@@ -40,7 +42,9 @@ ROOT = Path(__file__).resolve().parent.parent
 SERVER = ROOT / "runtime" / "llama" / "b13360" / "cuda" / "llama-server.exe"
 CLEAN = "--clean" in sys.argv
 MASKED = "--masked" in sys.argv
-OUT = ROOT / "lab-data-archive" / ("bench-clean" if CLEAN else "bench-masked" if MASKED else "bench")
+SIZE = int(sys.argv[sys.argv.index("--size") + 1]) if "--size" in sys.argv else None
+BASE = ROOT / "lab-data-archive" / ("bench-clean" if CLEAN else "bench-masked" if MASKED else "bench")
+OUT = BASE.with_name(f"{BASE.name}-s{SIZE}") if SIZE else BASE  # frames stay in BASE
 BANNER_ROWS = 70  # V6 debug frames: reading/conf banner and "Candidates" line live in the top rows
 MODELS = LOCAL_MODELS  # name: (folder, weights, mmproj), shared with the app
 PROMPT = 'Read the number on the digital display. Answer as JSON: {"reading": "<number>"}.'
@@ -70,7 +74,7 @@ def clean_frames(video: Path) -> dict[int, Path]:
     """{second: frame} sampled from the video by the app's own sampler (laplacian, unfiltered)."""
     from pipeline import sample_frames
     from config import Config
-    d = OUT / "frames" / video.name
+    d = BASE / "frames" / video.name
     if not d.exists():
         tmp = d.with_name(d.name + ".partial")
         tmp.mkdir(parents=True, exist_ok=True)
@@ -85,7 +89,7 @@ def clean_frames(video: Path) -> dict[int, Path]:
 def masked_frames(video: Path) -> dict[int, Path]:
     """The debug frames with V6's banner painted black, so the model sees only the display."""
     import cv2
-    d = OUT / "frames" / video.name
+    d = BASE / "frames" / video.name
     d.mkdir(parents=True, exist_ok=True)
     out = {}
     for t, src in frames_for(video).items():
@@ -129,7 +133,15 @@ def start_server(name: str) -> tuple[subprocess.Popen, int]:
 
 
 def read_frame(port: int, img: Path) -> dict:
-    b64 = base64.b64encode(img.read_bytes()).decode()
+    data = img.read_bytes()
+    if SIZE:
+        import cv2, numpy as np
+        a = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
+        k = SIZE / max(a.shape[:2])
+        if k < 1:
+            a = cv2.resize(a, (round(a.shape[1] * k), round(a.shape[0] * k)), interpolation=cv2.INTER_AREA)
+        data = cv2.imencode(".png", a)[1].tobytes()
+    b64 = base64.b64encode(data).decode()
     r = _post(port, "/v1/chat/completions", {
         "messages": [{"role": "user", "content": [
             {"type": "image_url", "image_url": {"url": f"data:image/png;base64,{b64}"}},
@@ -150,7 +162,7 @@ def read_frame(port: int, img: Path) -> dict:
             pos += 1
     ps = [c[1] for c in chars]
     return {"reading": reading, "chars": chars, "min": min(ps), "max": max(ps),
-            "mean": statistics.fmean(ps), "sd": statistics.pstdev(ps)}
+            "mean": statistics.fmean(ps), "sd": statistics.pstdev(ps), "tokens": r["usage"]["prompt_tokens"]}
 
 
 def run(names: list[str], limit: int | None) -> None:

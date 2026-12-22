@@ -27,6 +27,7 @@ import re
 import subprocess
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import cv2
@@ -52,6 +53,9 @@ _SENTINEL = object()             # "worker finished" marker on the queue
 PAGES = ["Scan a video", "Live progress", "Review results"]
 VIDEO_TYPES = (".mp4", ".mov", ".avi", ".mkv")
 SAMPLING = [("Sharpest frame in each second", "laplacian"), ("First frame in each second", "first_frame")]
+FRAME_SIZES = [("Full size: slowest, about 2 s a frame per model", 0),
+               ("1024 px (recommended): about 2.7x faster; in tests every reading it changed was flagged", 1024),
+               ("768 px: fastest, about 3.4x faster; in tests 1 of the 3 readings it changed was not flagged", 768)]
 FILTERS = [("None (recommended)", "unfiltered"), ("Greyscale", "greyscale"), ("Contrast boost", "contrast"),
            ("Black and white", "black_and_white"), ("Adaptive threshold", "adaptive")]
 
@@ -144,13 +148,14 @@ def _build_config(
     range_min, range_max, temporal_window, temporal_cutoff, local_reader, local_judge,
     samples_per_second, sampling_method, filter_name, system_prompt,
     remote, base_url, backend_model_id, judge_model_id, api_key, judge_swap_mode,
-    outputs_dir, models_dir,
+    outputs_dir, models_dir, frame_long_side,
 ) -> Config:
     """Map the widget values onto an explicit Config (HARD RULE #5). Same order as `settings` in build_ui."""
     cfg = Config()
     cfg.samples_per_second = float(samples_per_second)
     cfg.sampling_method = sampling_method
     cfg.filter_name = filter_name
+    cfg.frame_long_side = int(frame_long_side)
     cfg.format_mask = format_mask
     cfg.allow_negative = bool(allow_negative)
     cfg.system_prompt = system_prompt
@@ -434,6 +439,7 @@ def _load_folders():
             models.status(s["models_dir"]))
 
 
+@functools.lru_cache(maxsize=1)  # nvidia-smi takes ~3 s; the GPU doesn't change while the app runs
 def _gpu_line() -> str:
     gpus = pipeline._nvidia_smi_query()
     return f"GPU: {gpus[0][2]}" if gpus else "GPU: none found"
@@ -494,8 +500,10 @@ def _table(rv: dict, only_flagged: bool, sort_by: str, reverse: bool):
     """Review table rows (t, frame, model reading, conf, flags, correction) and the count line."""
     shown = [r for r in rv["rows"] if r["flags"] or not only_flagged]
     shown.sort(key=lambda r: (_SORT[sort_by](r, rv["corr"]), r["t"]), reverse=reverse)
-    rows = [[_mmss(r["t"]), _thumb(str(r["frame"])), r["read"], "N/A" if r["conf"] is None else f"{r['conf']:.3f}",
-             _chips(r["flags"]), rv["corr"].get(r["t"], "")] for r in shown]
+    with ThreadPoolExecutor(8) as ex:  # PNG decode is ~15 ms a frame and releases the GIL: 5 s -> <1 s cold
+        thumbs = list(ex.map(_thumb, (str(r["frame"]) for r in shown)))
+    rows = [[_mmss(r["t"]), th, r["read"], "N/A" if r["conf"] is None else f"{r['conf']:.3f}",
+             _chips(r["flags"]), rv["corr"].get(r["t"], "")] for r, th in zip(shown, thumbs)]
     return gr.update(value=rows), f"{len(rows)} of {len(rv['rows'])} readings"
 
 
@@ -580,8 +588,8 @@ def build_ui() -> gr.Blocks:
             gr.Markdown("### Video OCR")
             nav = [gr.Button(p, elem_classes=["nav", "on"] if i == 0 else ["nav"]) for i, p in enumerate(PAGES)]
             with gr.Column(elem_classes=["foot"]):
-                gr.Markdown(_gpu_line())
-                health = gr.Markdown(_self_test(S["models_dir"], cfg0.local_reader, cfg0.local_judge))
+                gpu_md = gr.Markdown("GPU: checking…")  # both checks run after the page shows (3 s at start)
+                health = gr.Markdown("Checking…")
                 who = gr.Markdown(_who(cfg0.local_reader, cfg0.local_judge, False, "", ""))
                 gr.Markdown(VERSION, elem_classes=["ver"])
                 settings_btn = gr.Button("⚙ Settings", size="sm")
@@ -610,6 +618,10 @@ def build_ui() -> gr.Blocks:
                 with gr.Row():
                     rmin = gr.Number(value=None, label="Min")
                     rmax = gr.Number(value=None, label="Max")
+            gr.Markdown("### Frame size")
+            fsize = gr.Radio(FRAME_SIZES, value=cfg0.frame_long_side, label="Shrink each frame before the models read it",
+                             info="Smaller is faster. Shrinking changes a reading only on frames caught "
+                                  "mid-change between two values, by 0.1 to 0.2.")
             with gr.Accordion("More options", open=False):
                 lread = gr.Dropdown(list(LOCAL_MODELS), value=cfg0.local_reader, label="Reader model")
                 ljudge = gr.Dropdown(list(LOCAL_MODELS), value=cfg0.local_judge, label="Second-opinion model",
@@ -751,7 +763,7 @@ def build_ui() -> gr.Blocks:
 
         # Every setting, in the order _build_config takes them.
         settings = [mask, neg, ven, fcheck, jcheck, tcheck, rcheck, rmin, rmax, twin, tcut, lread, ljudge,
-                    sps, smethod, fname, sysp, remote, burl, bmid, jmid, akey, jswap, out_dir, mdir]
+                    sps, smethod, fname, sysp, remote, burl, bmid, jmid, akey, jswap, out_dir, mdir, fsize]
         run_outputs = [dash, live_table, console, cont_btn, cancel_btn, discard_btn, save_btn, start_btn]
         # show_progress="hidden" everywhere: no per-component overlay bars (the
         # source of the flicker / iGPU hog). Our own bar lives in the dash block.
@@ -784,6 +796,8 @@ def build_ui() -> gr.Blocks:
             btn.click(_pick_folder, box, box, show_progress="hidden").then(
                 _save_folders, folders, save_outputs, show_progress="hidden")
         demo.load(_load_folders, None, [in_dir, out_dir, mdir, picked, mtable], show_progress="hidden")
+        demo.load(lambda m, r, j: (_gpu_line(), _self_test(m, r, j)), [mdir, lread, ljudge], [gpu_md, health],
+                  show_progress="hidden")
         remote.change(_box, remote, remote_box, show_progress="hidden")
         theme.change(lambda t: _remember("theme", t), theme, None,
                      js="(t) => { document.body.classList.toggle('dark', t === 'dark'); return t; }")
