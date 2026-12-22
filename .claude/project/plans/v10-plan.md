@@ -84,11 +84,11 @@ in the code once 9.5.9 is tagged.
 - [ ] Own window, title "Video OCR", opens at 1280 x 880, no console
 - [x] Starting it again while it runs shows the running app and doesn't start a second engine
 - [ ] Sidebar pages: **Scan a video**, **Live progress**, **Review results**; the current one is highlighted
-- [ ] Sidebar foot, in order: GPU name (or "GPU: none found"), health line, "Reader: … / Judge: …",
+- [x] Sidebar foot, in order: GPU name (or "GPU: none found"), health line, "Reader: … / Judge: …",
       version, **Settings** button
 - [ ] Health line shows "Ready" or red tags. The possible problems are: server found no GPU, server
       can't start, model X is not downloaded
-- [ ] GPU name and health fill in after the window shows, with "checking…" until then **(9.5.9)**
+- [x] GPU name and health fill in after the window shows, with "checking…" until then **(9.5.9)**
 - [ ] Health re-runs when folders are saved, models change, or the reader or judge choice changes
 - [ ] The Reader/Judge line follows the chosen models, or the remote ids when remote is on
 - [ ] A startup failure shows a message box that points to the log
@@ -182,7 +182,7 @@ Under **More options** (folded by default):
 - [x] `<video>.xlsx`: same 14 columns, red-filled flagged rows, confidence colour scale, frozen header, chart
 - [x] `all_frames/`, `flagged_frames/` (copies), `settings.txt`, `run.log`
 - [ ] `read_cache.jsonl` in the output folder. A v9.5.9 cache must still work in v10, and the reverse
-- [ ] Runs made by v9.5.x open in v10's Review page
+- [x] Runs made by v9.5.x open in v10's Review page
 
 ### 3.7 Deliberate changes in v10
 These are the only planned differences from v9.5.9.
