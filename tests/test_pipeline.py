@@ -184,6 +184,46 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(col("confidence"), [1, "N/A", "N/A", "N/A"])
         self.assertIn("4 of 4 frames read, 1 with a second opinion", (out.parent / "settings.txt").read_text())
 
+    def test_reading_starts_before_sampling_ends(self):
+        read_one = threading.Event()
+
+        class First(Fake):
+            def read(self, image):
+                read_one.set()
+                return super().read(image)
+
+        real, waited = pipeline._sharpest, []
+
+        def held(window, scorers):  # the second window waits until the first frame has been read
+            waited.append(len(waited) == 0 or read_one.wait(10))
+            return real(window, scorers)
+
+        log = []
+        with mock.patch.object(pipeline, "_sharpest", held):
+            out = self.run_video(First(), log=log.append)
+        self.assertTrue(all(waited))
+        self.assertEqual(load_workbook(out).active.max_row, 5)
+        self.assertEqual([line.split(":")[0] for line in log[:2]], ["sampling", "reading"])
+
+    def test_cancel_while_still_sampling(self):
+        cancel = threading.Event()
+        with self.assertRaises(pipeline.Cancelled) as c:
+            self.run_video(cancel=cancel, progress=lambda s, cur, n: cancel.set() if (s, cur) == ("sampling", 2) else None)
+        partial = c.exception.partial
+        self.assertEqual(len(partial.frames), 2)
+        self.assertLessEqual(len(partial.results), 2)
+        self.assertTrue(pipeline.finalize_partial(partial).is_file())
+        e = Fake()
+        self.run_video(e)
+        self.assertEqual(e.calls, 4 - len(partial.results))  # resumes from the cache
+
+    def test_sampling_and_reading_errors_both_end_the_run(self):
+        with mock.patch.object(pipeline, "_sharpest", side_effect=OSError("bad video")), \
+                self.assertRaisesRegex(OSError, "bad video"):
+            self.run_video()
+        with self.assertRaisesRegex(RuntimeError, "killed"):
+            self.run_video(Fake(die_after=0))
+
     def test_two_in_flight_keeps_order_cache_and_cancel(self):
         class Slow(Fake):  # the first read of each pair ends last
             in_flight = 2

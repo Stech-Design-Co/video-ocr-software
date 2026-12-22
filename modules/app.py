@@ -225,6 +225,8 @@ def _run(files, picked, in_dir, *settings):
         except queue.Empty:
             pass
         for event, data in items:
+            if event == "progress" and data["stage"] == "sampling" and read:
+                continue                    # frames are being read already: show that count
             if event == "progress":
                 cur, total = data["current"], data["total"]
                 stage_label = _STAGE_LABEL.get(data["stage"], data["stage"])
@@ -233,7 +235,7 @@ def _run(files, picked, in_dir, *settings):
             elif event == "waiting_swap":
                 await_swap = True
             elif event == "video":
-                name, i = data["name"], data["i"]
+                name, i, read = data["name"], data["i"], 0
             elif event == "log":
                 log.append(data["line"])
             elif event == "flagged":

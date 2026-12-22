@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import queue
 import re
 import shutil
 import subprocess
@@ -21,6 +22,7 @@ import threading
 import time
 import traceback
 from collections import deque
+from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from datetime import datetime
@@ -255,7 +257,7 @@ def _sharpest(window, scorers: ThreadPoolExecutor) -> np.ndarray | None:
 
 def sample_frames(
     video_path: str | Path, cfg: Config, frames_dir: Path,
-    progress=None, cancel=None, sink=None,
+    progress=None, cancel=None, sink=None, on_frame=None,
 ) -> list[SampledFrame]:
     """Sample one frame per window (1/samples_per_second), filter it, and save it.
 
@@ -265,7 +267,8 @@ def sample_frames(
     the model will read. `progress`, if given, is called as
     progress(stage, current, total). If a `cancel` Event is set, raise Cancelled
     at the next window boundary. `sink`, if given, is the list to append into (so
-    a caller still holds the partial frames after a cancellation).
+    a caller still holds the partial frames after a cancellation). `on_frame`, if
+    given, is called with each frame as soon as it is saved.
     """
     frames: list[SampledFrame] = sink if sink is not None else []
     cap = cv2.VideoCapture(str(video_path))
@@ -314,6 +317,8 @@ def sample_frames(
             cv2.imwrite(str(frame_path), filtered)
             frames.append(SampledFrame(second=int(t) if t == int(t) else t, frame_path=frame_path))
             n += 1
+            if on_frame is not None:
+                on_frame(frames[-1])
             if progress is not None:
                 progress("sampling", n, est_total)
         return frames
@@ -338,8 +343,8 @@ def _cache_key(frame_path: Path, engine: Engine) -> str:
 
 
 def read_frames(
-    frames: list[SampledFrame], engine: Engine,
-    progress=None, stage: str = "reading", cancel=None, sink=None, cache: Path | None = None,
+    frames: Iterable[SampledFrame], engine: Engine,
+    progress=None, stage: str = "reading", cancel=None, sink=None, cache: Path | None = None, total=None,
 ) -> list[ReadResult]:
     """Read each saved (already-filtered) frame through the engine.
 
@@ -347,7 +352,8 @@ def read_frames(
     no filtering happens here. `progress`, if given, is called as
     progress(stage, current, total). If a `cancel` Event is set, raise Cancelled
     at the next frame boundary. `sink`, if given, is the list to append into (so a
-    caller still holds the partial reads after a cancellation). `cache`, if given,
+    caller still holds the partial reads after a cancellation). `total`, a function,
+    replaces len(frames) when more frames are still coming. `cache`, if given,
     is a jsonl file of earlier reads: a frame with the same bytes and engine
     settings reuses its stored ReadResult (reads are deterministic), and every new
     read is appended at once, so a killed run resumes where it stopped.
@@ -369,7 +375,7 @@ def read_frames(
                 done[rec["k"]] = ReadResult(**rec["r"])
             except (ValueError, KeyError, TypeError):
                 continue  # a half-written last line from a killed run
-    total = len(frames)
+    total = total or (lambda: len(frames))
     in_flight = getattr(engine, "in_flight", 1)
     cancelled = False
     asked: deque = deque()  # (cache key, stored result or None, read in progress or None), oldest first
@@ -385,7 +391,7 @@ def read_frames(
                 done[key] = r
         results.append(r)
         if progress is not None:
-            progress(stage, len(results), total)
+            progress(stage, len(results), total())
 
     with ThreadPoolExecutor(in_flight) as readers:
         for sf in frames:
@@ -403,6 +409,50 @@ def read_frames(
     if cancelled:
         raise Cancelled()
     return results
+
+
+def _sample_and_read(video_path, cfg, frames_dir, engine, frames, results, cache, progress, cancel, log) -> None:
+    """Sample on a second thread and read each frame as soon as it is saved; fills `frames` and `results`."""
+    saved: queue.SimpleQueue = queue.SimpleQueue()  # frames in order, then None
+    stop = threading.Event()  # reading failed: no point in sampling on
+    expected = 0
+    t0 = time.perf_counter()
+
+    def hand_over(frame: SampledFrame) -> None:
+        if stop.is_set():
+            raise Cancelled()
+        saved.put(frame)
+
+    def sampled(stage: str, cur: int, total: int) -> None:
+        nonlocal expected
+        expected = total
+        if progress is not None:
+            progress(stage, cur, total)
+
+    def sample() -> None:
+        try:
+            sample_frames(video_path, cfg, frames_dir, progress=sampled, cancel=cancel, sink=frames,
+                          on_frame=hand_over)
+            log(f"sampling: {_fmt_hms(time.perf_counter() - t0)}  ({len(frames)} frames, read meanwhile)")
+        finally:
+            saved.put(None)
+
+    with ThreadPoolExecutor(1) as ex:  # leaving the block waits for the sampler, so `frames` is final
+        sampler = ex.submit(sample)
+
+        def arriving():
+            while (frame := saved.get()) is not None:
+                yield frame
+
+        try:
+            read_frames(arriving(), engine, progress=progress, cancel=cancel, sink=results, cache=cache,
+                        total=lambda: len(frames) if sampler.done() else max(expected, len(frames)))
+            sampler.result()  # raises what stopped the sampler, if anything did
+        finally:
+            stop.set()
+    if not frames:
+        raise RuntimeError(f"No frames sampled from video: {video_path}")
+    log(f"reading: {_fmt_hms(time.perf_counter() - t0)}")
 
 
 # --------------------------------------------------------------------------
@@ -692,7 +742,7 @@ def process_video(
     cancel=None,
     run_name: str | None = None,
 ) -> Path:
-    """Full pipeline: intake -> sample+filter -> read -> validate -> Excel.
+    """Full pipeline: intake -> sample+filter, reading meanwhile -> validate -> Excel.
 
     Each stage is wall-clock timed; timing lines (humanized HH:MM:SS.mmm) are
     appended to settings.txt and pushed to `log(line)` (the front-end console
@@ -731,23 +781,11 @@ def process_video(
     results: list[ReadResult] = []
     judge_list: list[ReadResult] = []
     judge_results: list[ReadResult] | None = None
-    stage = "sampling"
+    stage = "reading"
     cache = _outputs_root(cfg) / CACHE_NAME
     try:
-        # --- sampling ---
-        t0 = time.perf_counter()
-        sample_frames(video_path, cfg, frames_dir,
-                      progress=progress, cancel=cancel, sink=frames)
-        if not frames:
-            raise RuntimeError(f"No frames sampled from video: {video_path}")
-        _log(f"sampling: {_fmt_hms(time.perf_counter() - t0)}  ({len(frames)} frames)")
-
-        # --- reading (back-end pass) ---
-        stage = "reading"
-        t0 = time.perf_counter()
-        read_frames(frames, engine, progress=progress, stage="reading",
-                    cancel=cancel, sink=results, cache=cache)
-        _log(f"reading: {_fmt_hms(time.perf_counter() - t0)}")
+        # --- sampling and reading (back-end pass), overlapped ---
+        _sample_and_read(video_path, cfg, frames_dir, engine, frames, results, cache, progress, cancel, _log)
 
         # --- judging (separate model, after the back-end pass) ---
         if cfg.validation.enabled and cfg.validation.judge:
