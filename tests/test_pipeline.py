@@ -80,6 +80,17 @@ class PipelineTests(unittest.TestCase):
             got = [f.second for f in pipeline.sample_frames(self.video, self.cfg, out)]
             self.assertEqual(got[:4], want, rate)
 
+    def test_picks_the_sharpest_frame_of_each_second(self):
+        rng = np.random.default_rng(0)
+        shots = [np.full((48, 64, 3), 90, np.uint8) for _ in range(40)]
+        shots[23] = rng.integers(0, 255, (48, 64, 3), np.uint8)
+        with pipeline.ThreadPoolExecutor(4) as ex:
+            self.assertIs(pipeline._sharpest(iter(shots), ex), shots[23])
+            self.assertIs(pipeline._sharpest(iter(shots[:20]), ex), shots[0])  # a tie: the first
+            self.assertIsNone(pipeline._sharpest(iter([]), ex))
+        want = cv2.Laplacian(cv2.cvtColor(shots[23], cv2.COLOR_BGR2GRAY), cv2.CV_64F).var()
+        self.assertAlmostEqual(pipeline._sharpness(shots[23]) / want, 1, places=12)
+
     def test_cache_hit_skips_engine(self):
         e1, e2 = Fake(), Fake()
         self.run_video(e1)

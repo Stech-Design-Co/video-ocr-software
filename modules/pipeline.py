@@ -20,6 +20,8 @@ import subprocess
 import threading
 import time
 import traceback
+from collections import deque
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
@@ -222,6 +224,33 @@ def intake(
 # --------------------------------------------------------------------------
 # Sampling (no AI) - the selected filter is applied here, at save time
 # --------------------------------------------------------------------------
+def _sharpness(frame: np.ndarray) -> float:
+    """Variance of the Laplacian at full size, 64-bit. meanStdDev gives numpy's .var() 6x faster."""
+    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+    return float(cv2.meanStdDev(cv2.Laplacian(gray, cv2.CV_64F))[1][0, 0] ** 2)
+
+
+def _sharpest(window, scorers: ThreadPoolExecutor) -> np.ndarray | None:
+    """The sharpest frame of `window` (an iterator), the first one on a tie; None if it is empty.
+    Scored on several threads while the next frame decodes, with at most 16 frames in memory."""
+    best_sharp, best = -1.0, None
+    waiting: deque = deque()
+
+    def settle() -> None:
+        nonlocal best_sharp, best
+        frame, score = waiting.popleft()
+        if score.result() > best_sharp:
+            best_sharp, best = score.result(), frame
+
+    for frame in window:
+        waiting.append((frame, scorers.submit(_sharpness, frame)))
+        if len(waiting) >= 16:
+            settle()
+    while waiting:
+        settle()
+    return best
+
+
 def sample_frames(
     video_path: str | Path, cfg: Config, frames_dir: Path,
     progress=None, cancel=None, sink=None,
@@ -240,6 +269,7 @@ def sample_frames(
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
         raise RuntimeError(f"Cannot open video: {video_path}")
+    scorers = ThreadPoolExecutor(8)
     try:
         fps = cap.get(cv2.CAP_PROP_FPS)
         if not fps or fps <= 0:
@@ -253,31 +283,23 @@ def sample_frames(
         if abs(step * cfg.samples_per_second - 1) < 0.005:
             step = 1 / cfg.samples_per_second
         method = cfg.sampling_method
+        if method not in ("laplacian", "first_frame"):
+            raise ValueError(f"Unknown sampling method: {method!r}")
         n = 0
         # Walk the video one window at a time, keeping exactly one frame per window.
         # The final window may be short (partial trailing second) - still sampled.
         while True:
             if cancel is not None and cancel.is_set():
                 raise Cancelled()
-            best_sharp: float | None = None
-            best_frame: np.ndarray | None = None
-            got_any = False
-            for k in range(window):
-                ok, fr = cap.read()
-                if not ok:
-                    break
-                got_any = True  # read every frame in the window so capture stays positioned
-                if method == "first_frame":
-                    if k == 0:
-                        best_frame = fr
-                elif method == "laplacian":
-                    gray = cv2.cvtColor(fr, cv2.COLOR_BGR2GRAY)
-                    sharp = cv2.Laplacian(gray, cv2.CV_64F).var()
-                    if best_sharp is None or sharp > best_sharp:
-                        best_sharp, best_frame = sharp, fr
-                else:
-                    raise ValueError(f"Unknown sampling method: {method!r}")
-            if not got_any or best_frame is None:
+            # read every frame in the window so capture stays positioned
+            shots = (fr for ok, fr in (cap.read() for _ in range(window)) if ok)
+            if method == "first_frame":
+                best_frame = next(shots, None)
+                for _ in shots:
+                    pass
+            else:
+                best_frame = _sharpest(shots, scorers)
+            if best_frame is None:
                 break
             # Apply the selected filter now: the file on disk IS the model input.
             filtered = apply_filter(best_frame, cfg.filter_name, cfg.filter_params)
@@ -294,6 +316,7 @@ def sample_frames(
                 progress("sampling", n, est_total)
         return frames
     finally:
+        scorers.shutdown()
         cap.release()
 
 
