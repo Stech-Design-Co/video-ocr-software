@@ -242,7 +242,7 @@ def _run(files, picked, in_dir, *settings):
                 flagged += data["count"]
             elif event == "video_done":
                 sheet = data["sheet"]
-            else:
+            elif event in ("done", "cancelled", "error"):
                 last = event, data
         console = "\n".join(log)
         if last:

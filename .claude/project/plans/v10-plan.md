@@ -9,7 +9,7 @@ commit (no names, no local paths, no readings).
 > The reference is three runs (a 40-second clip twice, a 97-second clip once), identical to each other where
 > repeated: the noise allowed in section 8 is 0. Piece 1 passed on WinUI 3, so WPF is not used.
 > Differences from the message list in 5.2: `scan.video` holds name, i and n (no run folder); `scan.done` holds
-> nothing; `scan.reading` also carries the flags field, empty until the video is done.
+> nothing.
 > Section 3 is ticked only where a test or a measurement covers the line; the rest waits for level D.
 
 ---

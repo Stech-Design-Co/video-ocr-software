@@ -14,13 +14,14 @@ from pathlib import Path
 import models
 import pipeline
 import runtime
+import uistate
 from config import Config
 from pipeline import Cancelled, PartialRun
 
 
 class Busy(Exception):
-    def __init__(self) -> None:
-        super().__init__("A scan or GPU check is running. Try again when it finishes.")
+    def __init__(self, message: str = "A scan or GPU check is running. Try again when it finishes.") -> None:
+        super().__init__(message)
 
 
 def config_from_dict(values: dict) -> Config:
@@ -62,8 +63,8 @@ def health(models_dir: str, reader: str, judge: str) -> list[str]:
 
 
 class Session:
-    """Events, in order: video {name, i, n}, then progress {stage, current, total}, log {line},
-    waiting_swap {} and flagged {count} as they happen, video_done {sheet}; the last event is always
+    """Events, in order: video {name, i, n}, then progress {stage, current, total}, reading {t, frame, read, conf},
+    log {line}, waiting_swap {} and flagged {count} as they happen, video_done {sheet}; the last event is always
     one of done {}, cancelled {partial: bool} or error {message}."""
 
     def __init__(self) -> None:
@@ -106,6 +107,9 @@ class Session:
                 sheet = pipeline.process_video(
                     video, cfg, on_manual_swap=swap_gate, cancel=self._cancel,
                     progress=lambda stage, cur, total: emit("progress", {"stage": stage, "current": cur, "total": total}),
+                    on_reading=lambda sf, r: emit("reading", {
+                        "t": sf.second, "frame": str(sf.frame_path), "read": uistate._reading(r.raw_text, None),
+                        "conf": r.confidence}),
                     on_flagged=lambda n: emit("flagged", {"count": n}),
                     log=lambda line: emit("log", {"line": line}))
                 self.run = Path(sheet).parent

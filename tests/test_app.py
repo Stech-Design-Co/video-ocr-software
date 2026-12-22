@@ -62,6 +62,7 @@ class TestApp(unittest.TestCase):
         from unittest import mock
         def start(vids, cfg, emit):
             for e in (("video", {"name": "a.mp4", "i": 1, "n": 1}), ("log", {"line": "sampling: 1 s"}),
+                      ("reading", {"t": 0, "frame": "f", "read": "24.0", "conf": 0.99}),  # not shown on this page
                       ("progress", {"stage": "reading", "current": 2, "total": 4}), ("flagged", {"count": 1}),
                       ("video_done", {"sheet": "run/a.xlsx"}), ("done", {})):
                 emit(*e)

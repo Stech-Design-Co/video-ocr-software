@@ -28,7 +28,7 @@ class Fake:
         if self.die_after is not None and self.calls >= self.die_after:
             raise RuntimeError("killed")
         self.calls += 1
-        v = int(cv2.imread(str(image)).mean())
+        v = int(cv2.imdecode(np.fromfile(image, np.uint8), cv2.IMREAD_COLOR).mean())  # imread fails on é
         return ReadResult(f"{v}.5", None, self.conf, self.engine_name, [("1", self.conf, [])])
 
 

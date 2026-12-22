@@ -7,6 +7,7 @@ download cache Hugging Face keeps beside them), never anything else in the folde
 from __future__ import annotations
 
 import shutil
+import threading
 from pathlib import Path
 
 from config import LOCAL_MODELS, MODEL_SOURCES
@@ -34,13 +35,39 @@ def status(models_dir: str | Path) -> list[list]:
     return rows
 
 
-def download(models_dir: str | Path, name: str) -> None:
-    """Fetch the model's weights and vision projector. Resumes a partial download."""
+def _on_disk(folder: Path) -> int:
+    """Bytes of the model so far: finished files, and the unfinished ones Hugging Face keeps in .cache."""
+    return sum(p.stat().st_size for pattern in ("*.gguf", ".cache/**/*.incomplete") for p in folder.glob(pattern)
+               if p.is_file())
+
+
+def download(models_dir: str | Path, name: str, progress=None) -> None:
+    """Fetch the model's weights and vision projector. Resumes a partial download. `progress(done, total)`,
+    if given, is called about once a second with bytes."""
     from huggingface_hub import hf_hub_download  # heavy import, only when downloading
     repo, revision = MODEL_SOURCES[name]
     folder = model_folder(models_dir, name)
-    for f in LOCAL_MODELS[name][1:]:
-        hf_hub_download(repo, f, revision=revision, local_dir=folder)
+    done = threading.Event()
+    watcher = None
+    if progress is not None:
+        from huggingface_hub import get_hf_file_metadata, hf_hub_url
+        total = sum(get_hf_file_metadata(hf_hub_url(repo, f, revision=revision)).size for f in LOCAL_MODELS[name][1:])
+
+        def watch() -> None:
+            while not done.wait(1):
+                progress(min(_on_disk(folder), total), total)
+
+        watcher = threading.Thread(target=watch, daemon=True)
+        watcher.start()
+    try:
+        for f in LOCAL_MODELS[name][1:]:
+            hf_hub_download(repo, f, revision=revision, local_dir=folder)
+    finally:
+        done.set()
+        if watcher is not None:
+            watcher.join()
+    if progress is not None:
+        progress(total, total)
 
 
 def delete(models_dir: str | Path, name: str) -> None:

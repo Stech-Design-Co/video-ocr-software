@@ -347,6 +347,7 @@ def _cache_key(frame_path: Path, engine: Engine) -> str:
 def read_frames(
     frames: Iterable[SampledFrame], engine: Engine,
     progress=None, stage: str = "reading", cancel=None, sink=None, cache: Path | None = None, total=None,
+    on_reading=None,
 ) -> list[ReadResult]:
     """Read each saved (already-filtered) frame through the engine.
 
@@ -355,7 +356,8 @@ def read_frames(
     progress(stage, current, total). If a `cancel` Event is set, raise Cancelled
     at the next frame boundary. `sink`, if given, is the list to append into (so a
     caller still holds the partial reads after a cancellation). `total`, a function,
-    replaces len(frames) when more frames are still coming. `cache`, if given,
+    replaces len(frames) when more frames are still coming. `on_reading(frame, result)`,
+    if given, is called after each read. `cache`, if given,
     is a jsonl file of earlier reads: a frame with the same bytes and engine
     settings reuses its stored ReadResult (reads are deterministic), and every new
     read is appended at once, so a killed run resumes where it stopped.
@@ -380,10 +382,10 @@ def read_frames(
     total = total or (lambda: len(frames))
     in_flight = getattr(engine, "in_flight", 1)
     cancelled = False
-    asked: deque = deque()  # (cache key, stored result or None, read in progress or None), oldest first
+    asked: deque = deque()  # (frame, cache key, stored result or None, read in progress or None), oldest first
 
     def settle() -> None:
-        key, r, reading = asked.popleft()
+        sf, key, r, reading = asked.popleft()
         if r is None:
             r = reading.result()
             if cache is not None:
@@ -392,6 +394,8 @@ def read_frames(
                     f.write(json.dumps({"k": key, "r": asdict(r)}) + "\n")
                 done[key] = r
         results.append(r)
+        if on_reading is not None:
+            on_reading(sf, r)
         if progress is not None:
             progress(stage, len(results), total())
 
@@ -403,7 +407,7 @@ def read_frames(
             key = _cache_key(sf.frame_path, engine) if cache is not None else None
             r = done.get(key)
             # engine.read accepts a path and fails fast if the file is missing.
-            asked.append((key, r, readers.submit(engine.read, sf.frame_path) if r is None else None))
+            asked.append((sf, key, r, readers.submit(engine.read, sf.frame_path) if r is None else None))
             if len(asked) >= in_flight:
                 settle()
         while asked:  # also on cancel: a read already asked for is kept
@@ -413,7 +417,8 @@ def read_frames(
     return results
 
 
-def _sample_and_read(video_path, cfg, frames_dir, engine, frames, results, cache, progress, cancel, log) -> None:
+def _sample_and_read(video_path, cfg, frames_dir, engine, frames, results, cache, progress, cancel, log,
+                     on_reading=None) -> None:
     """Sample on a second thread and read each frame as soon as it is saved; fills `frames` and `results`."""
     saved: queue.SimpleQueue = queue.SimpleQueue()  # frames in order, then None
     stop = threading.Event()  # reading failed: no point in sampling on
@@ -447,7 +452,7 @@ def _sample_and_read(video_path, cfg, frames_dir, engine, frames, results, cache
                 yield frame
 
         try:
-            read_frames(arriving(), engine, progress=progress, cancel=cancel, sink=results, cache=cache,
+            read_frames(arriving(), engine, progress=progress, cancel=cancel, sink=results, cache=cache, on_reading=on_reading,
                         total=lambda: len(frames) if sampler.done() else max(expected, len(frames)))
             sampler.result()  # raises what stopped the sampler, if anything did
         except Cancelled as c:
@@ -747,6 +752,7 @@ def process_video(
     log=None,
     cancel=None,
     run_name: str | None = None,
+    on_reading=None,
 ) -> Path:
     """Full pipeline: intake -> sample+filter, reading meanwhile -> validate -> Excel.
 
@@ -791,7 +797,8 @@ def process_video(
     cache = _outputs_root(cfg) / CACHE_NAME
     try:
         # --- sampling and reading (back-end pass), overlapped ---
-        _sample_and_read(video_path, cfg, frames_dir, engine, frames, results, cache, progress, cancel, _log)
+        _sample_and_read(video_path, cfg, frames_dir, engine, frames, results, cache, progress, cancel, _log,
+                         on_reading)
 
         # --- judging (separate model, after the back-end pass) ---
         if cfg.validation.enabled and cfg.validation.judge:
