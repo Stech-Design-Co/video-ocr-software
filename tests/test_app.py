@@ -33,6 +33,22 @@ class TestApp(unittest.TestCase):
         app._edited([["00:00.5", "", "", "", "", " "]], rv)
         self.assertEqual(rv["corr"], {})
 
+    def test_gpu_check_and_remove_are_refused_during_a_scan(self):
+        from unittest import mock
+        with mock.patch.object(app, "_build_config"), mock.patch.object(app, "check_gpu", return_value="green") as check, \
+                mock.patch.object(app.models, "delete") as delete, mock.patch.object(app.pipeline, "_SERVER") as server:
+            with app._BUSY:
+                self.assertEqual(app._check_gpu(), app._BUSY_MSG)
+                self.assertEqual(app._model_delete("models", "qwen3.5-9b")[0], app._BUSY_MSG)
+                self.assertIn(app._BUSY_MSG, list(app._run(["a.mp4"], [], ""))[-1][0])
+            check.assert_not_called()
+            delete.assert_not_called()
+            server.stop.assert_not_called()
+            self.assertEqual(app._check_gpu(), "green")
+            server.stop.assert_called_once()
+            self.assertIn("deleted", app._model_delete("models", "qwen3.5-9b")[0])
+        self.assertFalse(app._BUSY.locked())
+
     def test_refresh_inputs_keeps_picks_that_still_exist(self):
         import tempfile
         with tempfile.TemporaryDirectory() as d:

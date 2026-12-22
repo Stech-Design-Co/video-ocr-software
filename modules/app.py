@@ -48,6 +48,8 @@ _SWAP = threading.Event()        # manual judge-swap gate
 _CANCEL = threading.Event()      # cancel flag for the active run
 _PARTIAL: dict[str, object] = {"val": None}  # last cancelled run's PartialRun
 _SESSION: dict[str, object] = {"run": None}  # run folder (Path) of this session's latest scan
+_BUSY = threading.Lock()         # held while a scan or GPU check uses the one model server
+_BUSY_MSG = "A scan or GPU check is running. Try again when it finishes."
 _SENTINEL = object()             # "worker finished" marker on the queue
 
 PAGES = ["Scan a video", "Live progress", "Review results"]
@@ -226,6 +228,9 @@ def _run(files, picked, in_dir, *settings):
         return
 
     cfg = _build_config(*settings)
+    if not _BUSY.acquire(blocking=False):  # e.g. started from a second window
+        yield (_dash(_BUSY_MSG), gr.update(), gr.update(), hide, hide, hide, hide, start_on)
+        return
     state = {"flagged": 0, "log": [], "out": None, "error": None, "cancelled": False, "name": "", "i": 0}
     q: "queue.Queue" = queue.Queue()
     _SWAP.clear()
@@ -264,6 +269,7 @@ def _run(files, picked, in_dir, *settings):
         finally:
             if pipeline._SERVER is not None:
                 pipeline._SERVER.stop()  # free the VRAM while idle; the next scan loads the reader anyway
+            _BUSY.release()
             q.put(_SENTINEL)
 
     threading.Thread(target=worker, daemon=True).start()
@@ -382,23 +388,30 @@ def _model_download(models_dir, name):
 def _model_delete(models_dir, name):
     if not name:  # the user cancelled the confirm box
         return gr.update(), gr.update()
-    srv = pipeline._SERVER
-    if srv is not None and getattr(srv, "model", None) in models.model_files(models_dir, name):
-        srv.stop()  # Windows keeps a loaded model's file locked
+    if not _BUSY.acquire(blocking=False):
+        return _BUSY_MSG, gr.update()
     try:
         models.delete(models_dir, name)
         return f"{name} deleted.", models.status(models_dir)
     except Exception as e:
         return f"⚠️ Delete failed: {type(e).__name__}: {e}", models.status(models_dir)
+    finally:
+        _BUSY.release()
 
 
 def _check_gpu(*settings):
     """Probe whether the model server is using the dGPU (green) or iGPU/CPU (yellow)."""
+    if not _BUSY.acquire(blocking=False):
+        return _BUSY_MSG
     try:
         cfg = _build_config(*settings)
         return check_gpu(cfg)
     except Exception as e:
         return f"⚠️ GPU check failed: {type(e).__name__}: {e}"
+    finally:
+        if pipeline._SERVER is not None:
+            pipeline._SERVER.stop()  # as after a scan: no video memory held while idle
+        _BUSY.release()
 
 
 # --- settings page ---
