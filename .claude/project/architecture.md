@@ -7,14 +7,15 @@ measured against. Source of truth is the code in `../../modules/`; this file is 
 Five modules, ~1470 lines total, acyclic imports:
 
 ```
-config.py       102 lines   typed defaults only, no I/O
-engine.py       230 lines   ReadResult, Engine protocol, ChatEngine (any OpenAI-compatible endpoint)
-validation.py   223 lines   normalize(), FrameValidation, checks, judge comparison
-pipeline.py     612 lines   orchestrator: intake, sample, filter, read, validate, Excel
-app.py          365 lines   Gradio UI — thin, no pipeline logic
+config.py       typed defaults only, no I/O
+engine.py       ReadResult, Engine protocol, ChatEngine (any OpenAI-compatible endpoint)
+validation.py   normalize(), FrameValidation, checks, judge comparison
+pipeline.py     orchestrator: intake, sample, filter, read, validate, Excel
+session.py      the one running scan: start, cancel, swap gate, partial results; reports events
+app.py          Gradio UI — thin, no pipeline logic
 ```
 
-Import direction: `app → pipeline → {engine, validation, runtime} → config`. Imports are **bare**
+Import direction: `app → session → pipeline → {engine, validation, runtime} → config`. Imports are **bare**
 (`from config import Config`), so a launch works from any directory.
 
 ## Back-end
@@ -60,8 +61,12 @@ The single entry point. Stages, in order:
 2. **sample + filter** — `samples_per_second` (default 1.0) along the timeline. `laplacian` picks
    the sharpest frame per window by variance of the Laplacian; `first_frame` takes the first. No AI.
    **The filter is applied at save time**, so `all_frames/tNNNN.png` is exactly the image the model
-   reads — every filter is auditable on disk.
-3. **read** — one back-end call per frame, stateless, greedy. Reads are cached in
+   reads — every filter is auditable on disk. Sharpness is scored on 8 threads, at most 16 frames held.
+   Frame files are numbered by sample; `SampledFrame.second` is the real time in the video.
+3. **read** — runs while stage 2 is still sampling (`_sample_and_read`: a sampler thread feeds a queue).
+   One back-end call per frame, stateless, greedy. The bundled server is handed the next frame while it
+   reads this one (`engine.in_flight = 2`, still one slot, so results are identical); other endpoints get
+   one request at a time. Reads are cached in
    `Outputs/read_cache.jsonl`, keyed by sha256 of the frame bytes + engine name, system prompt and
    decoding settings; a re-run of a killed video re-reads only the missing frames (the cache keeps
    `confidence` and `char_probs`).
@@ -75,8 +80,8 @@ Callbacks: `progress(stage, cur, total)`, `log(line)`, `on_flagged(n)`, `on_manu
 manual model-swap gate. `cancel` is a `threading.Event` checked at frame boundaries; setting it
 raises `Cancelled(PartialRun)`, and `finalize_partial(partial)` writes a stamped
 `<name>_PARTIAL.xlsx`. Per-stage wall-clock timing is humanized as `HH:MM:SS.mmm` by `_fmt_hms` —
-**runtime durations only, never the spreadsheet's per-frame timestamps**, which stay integer
-seconds.
+**runtime durations only, never the spreadsheet's per-frame timestamps**, which are
+seconds in the video.
 
 `check_gpu(cfg)` returns a dGPU-vs-iGPU verdict by combining an `nvidia-smi` snapshot with probe
 reads — it exists because LM Studio silently running on the Intel iGPU is a real and costly mistake
@@ -173,7 +178,7 @@ anything above a 1920px ceiling. See [lessons.md](lessons.md) for why that cap i
 
 Gradio, thin by rule. Upload, every setting exposed with hover tooltips, one static per-stage
 progress bar plus a live elapsed clock, a run log, a flagged count, Check GPU, Cancel with a
-Discard / Save-partial choice, and an Excel download. It runs `process_video` on a worker thread and
+Discard / Save-partial choice, and an Excel download. It shows the events of `session.Session`, which runs `process_video` on a worker thread, and
 gates the manual model swap with a Continue button. `launcher.py` is the entry point (and the exe's):
 it opens an Edge app-mode window at once on a "Starting" page, starts the server on
 `127.0.0.1:7860`, and exits when that window's Edge process ends (own profile under

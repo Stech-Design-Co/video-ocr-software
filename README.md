@@ -1,6 +1,6 @@
 # On-Device Video OCR Software
 
-A pipeline that reads a digital numeric display (a thermometer, a scale, a multimeter, a counter — anything with a digital readout) from video footage using a local vision-language model, validates the readings, and exports one spreadsheet per video. Offline by default: the released version makes no cloud calls and needs no API key or internet connection at run time. v9.5.0 plans an optional OpenAI-compatible endpoint with an API key (not built yet).
+A pipeline that reads a digital numeric display (a thermometer, a scale, a multimeter, a counter — anything with a digital readout) from video footage using a local vision-language model, validates the readings, and exports one spreadsheet per video. Offline by default: the released version makes no cloud calls and needs no API key or internet connection at run time. An OpenAI-compatible endpoint, with an API key if needed, is optional.
 
 I've used this to get readings from a standard LCD display, like one from a FLIR thermal camera. I haven't tested this with a 7-segment display, so your mileage may vary.
 
@@ -19,7 +19,9 @@ Versions are git tags named `v[major].[minor].[patch]`, with an optional `-alpha
 
 | Version | Status | Notes |
 |---|---|---|
-| `v9.0.0` | Current | Qwen3-VL-4B reader + MiniCPM-V judge, served via LM Studio; Gradio front-end. |
+| `v9.5.9` | Pre-release | Faster scans and fixes; see the [changelog](./docs/changelog.md). |
+| `v9.5.6` | Current | Bundled model runner; Qwen3.5-9B reader + GLM-4.6V-Flash second opinion; own app window. |
+| `v9.0.0` | Superseded | Qwen3-VL-4B reader + MiniCPM-V judge, served via LM Studio; Gradio front-end. |
 
 ## Shared design principles
 

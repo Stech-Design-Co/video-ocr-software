@@ -80,3 +80,6 @@ v9.5.0 detail: `spec.md`.
   API. ~2,700 image tokens per full-size frame, about $0.13 per 8-minute video one pass (estimate from
   published pricing). Limits: no token probabilities (no measured confidence), no sampling parameters
   (no repeatable reads), frames leave the machine. On-device stays the default; Sid was only curious.
+- v9.5.9 (2026-12-22): `time_s` is real seconds; the running scan lives in `session.py`, which v10's
+  engine host reuses; frames are read while the rest are sampled. Confidence must be bit-identical for a
+  speed-up to be kept.

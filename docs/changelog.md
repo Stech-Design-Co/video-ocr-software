@@ -5,6 +5,42 @@ the record of things that are done. One entry per meaningful change, dated.
 
 ---
 
+## 2026-12-22 — v9.5.9: faster scans, and fixes (pre-release)
+
+Speed, measured on one laptop (RTX 5070 Ti Laptop, 12 GB) with the default models. "Before" already
+includes the 1024 px frame size and the faster sampling.
+
+| | 40-second clip | 97-second clip |
+|---|---|---|
+| Whole scan, before → after | 71 → 60 s | 162 → 138 s |
+
+- **Frame size** (new option, 1024 px by default): frames are shrunk before the model reads them. On 1,915
+  hand-checked frames, 1024 px reads about 2.7x faster than full size and changed 3 readings, all flagged.
+- **Sampling** about 3.3x faster (24.0 → 7.5 s and 56.9 → 16.6 s): several frames are scored for sharpness at
+  once. The same frames are picked and the saved images are identical, byte for byte.
+- **Reading starts while frames are still being picked**, so sampling takes almost no extra time.
+- **The next frame is handed to the model while it reads the current one**: reading about 5% faster,
+  with identical readings and confidence (checked on 1,927 frames).
+- Not included: reading several frames at once in the model. It was up to 28% faster with the same readings, but
+  it moved the confidence values slightly, and the same frame must always give the same result.
+- The app starts about 3.6 s sooner, and Review opens its thumbnails about 7x faster.
+
+Fixes:
+- `time_s` is the real time in the video. At 2 frames a second, the reading at 9.5 s used to say 19.
+  Corrections are now matched on the frame's file name.
+- **Check GPU**, **Remove model** and a second **Start** are refused while a scan runs; they could stop or
+  replace the model in use. The model server also stops after a GPU check.
+- Cancelling during the second opinion keeps every finished reading; the second-opinion columns stay blank
+  where it had not got to.
+- Videos and folders with `°`, `é` or similar in the name can be scanned (every scan of one failed before), and
+  a video with `[` or `]` in its name no longer fails at the very end, without a spreadsheet.
+- Review no longer fails on the blank row of an empty table, and a scan always reports its end.
+- Internal: the running scan moved out of the Gradio page into `modules/session.py`.
+
+## 2026-12-19 and 2026-12-20 — v9.5.0, v9.5.5, v9.5.6
+
+See the notes on the [Releases page](https://github.com/Stech-Design-Co/video-ocr-software/releases).
+
 ## 2026-12-15 — Modules renamed
 
 - `V9ConfigMod.py` → `config.py`, `V9BackendMod.py` → `engine.py`, `V9ValidationMod.py` →

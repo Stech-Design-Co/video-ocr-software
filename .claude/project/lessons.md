@@ -109,6 +109,16 @@ stay running after the window closes and the app never quits. To test a close fr
 WM_CLOSE to the window handle; `Process.CloseMainWindow()` did not close it. Scripted keystrokes
 do not drive the Windows folder picker reliably: test what the app does with its answer instead.
 
+## Reading several frames at once changes the confidence (v9.5.9)
+
+- `llama-server -np 2` or `4` read 97 frames 22-28% faster with the same text, but confidence moved by up to
+  0.007 on 96 of them; repeat runs with one slot differ by exactly 0. Same frame, same reading rules it out.
+- One slot with two requests queued closes the gap between requests: about 5% faster, bit-identical.
+- Scoring sharpness on the shrunk frame picks other frames (18 of 40 the same). Full size, 64-bit, on 8
+  threads with `cv2.meanStdDev` instead of numpy's variance is 3.3x faster and picks the same ones.
+- `nvidia-smi` takes 3-6 s per call when the GPU is asleep; tests stub it.
+- Readings without a decimal point come from out-of-focus, overexposed frames, not from the code. All flagged.
+
 ## Gradio 6 page scripts, table height and Edge profiles (v9.5.6)
 
 - `launch(js=...)` is stored in Gradio 6's config but never runs. Page scripts go in `launch(head=...)`

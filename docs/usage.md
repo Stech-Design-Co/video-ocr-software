@@ -1,4 +1,4 @@
-# Video OCR — v9.5.6
+# Video OCR — v9.5.9
 
 Reads a digital numeric display from video footage using a local vision-language model, flags doubtful readings, and exports one spreadsheet per video. Runs on-device and offline: the app ships with its own model server, so nothing else needs installing. A remote OpenAI-compatible server (LM Studio, or a hosted API with a key) can be used instead.
 
@@ -16,7 +16,7 @@ The aforementioned task was to go through videos second-by-second and record the
 
 ## How it works
 
-1. **Sample** — pull one frame per second from the video (configurable rate), picking either the sharpest frame in each second (Laplacian variance) or simply the first. No AI involved in this step.
+1. **Sample** — pull one frame per second from the video (configurable rate), picking either the sharpest frame in each second (Laplacian variance) or simply the first. No AI involved in this step. Reading (step 3) starts as soon as the first frame is picked.
 2. **Filter** — optionally apply an image filter (greyscale, contrast/CLAHE, black and white, adaptive threshold). The default is none: the confidence cutoffs were measured on unfiltered frames.
 3. **Read** — send each frame, one at a time and with no memory of prior frames, to a vision-language model. Decoding is deterministic (greedy, temperature 0, fixed seed), so the same frame always reads the same way. The model's own token probabilities give each reading a measured confidence (the lowest probability of any of its characters).
 4. **Validate** — after every frame is read, a post-pass of checks runs over all readings: format, an optional physical range, sudden jumps, low confidence (for models where it is meaningful), and a second, *different* model that re-reads every frame and flags disagreements. All of these only **flag**; none ever change a value.
@@ -124,6 +124,7 @@ A killed or cancelled scan can be re-run: frames already read come from a cache 
 modules/
   launcher.py     # starts the app in its own window, quits with it
   app.py          # Gradio UI
+  session.py      # the running scan: start, cancel, partial results
   uistate.py      # remembered settings, run listing, saving corrections
   pipeline.py     # orchestrator: intake, sampling, filtering, reading, output
   engine.py       # model adapter: reads one image, measures confidence
