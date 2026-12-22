@@ -557,8 +557,8 @@ def build_ui() -> gr.Blocks:
                     rmax = gr.Number(value=None, label="Max")
             gr.Markdown("### Frame size")
             fsize = gr.Radio(FRAME_SIZES, value=cfg0.frame_long_side, label="Shrink each frame before the models read it",
-                             info="Smaller is faster. Shrinking changes a reading only on frames caught "
-                                  "mid-change between two values, by 0.1 to 0.2.")
+                             info="Smaller is faster. In tests on 1,915 frames, 1024 and 768 each changed "
+                                  "3 readings: two by 0.2, and one by 1.0 where the decimal point was unreadable.")
             with gr.Accordion("More options", open=False):
                 lread = gr.Dropdown(list(LOCAL_MODELS), value=cfg0.local_reader, label="Reader model")
                 ljudge = gr.Dropdown(list(LOCAL_MODELS), value=cfg0.local_judge, label="Second-opinion model",
@@ -705,7 +705,9 @@ def build_ui() -> gr.Blocks:
         # show_progress="hidden" everywhere: no per-component overlay bars (the
         # source of the flicker / iGPU hog). Our own bar lives in the dash block.
         start_btn.click(lambda: go(1), None, pages + nav, show_progress="hidden")
-        start_btn.click(_run, [files, picked, in_dir] + settings, run_outputs, show_progress="hidden")
+        # No queue: Gradio would hold a second window's Start and run it later. SESSION refuses it instead.
+        start_btn.click(_run, [files, picked, in_dir] + settings, run_outputs, show_progress="hidden",
+                        concurrency_limit=None)
         cont_btn.click(_continue, None, cont_btn, show_progress="hidden")
         cancel_btn.click(_cancel, None, cancel_btn, show_progress="hidden")
         discard_btn.click(_discard, None, [note, discard_btn, save_btn], show_progress="hidden")

@@ -13,7 +13,7 @@ What's next, in order. One heavy job at a time on the laptop (GPU runs alone).
    keypress in a Correction cell no longer lost; Review layout with Save on top; saved theme applies at
    start; app window InPrivate with sync off. The old synced window profile (v9.5.5) was deleted on
    Sid's OK, 2026-12-20. CuPy and its CUDA DLLs dropped from the build on Sid's word (2.6 -> 1.3 GB;
-   40 s clip scanned on the RTX with the trimmed exe). Tagged v9.5.6 locally; not pushed, no release.
+   40 s clip scanned on the RTX with the trimmed exe). Pushed and released, see 0.
 4. v9.5.9, done 2026-12-22 on branch `night/2026-12-22-v9.5.9`; numbers in `docs/changelog.md`. To do: review,
    merge into main, mark the release Latest. Not taken: reading several frames at once (lessons.md),
    scoring sharpness on shrunk frames. 768 px stays an option only: one new miss was not flagged there.

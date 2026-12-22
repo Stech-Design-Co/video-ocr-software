@@ -81,6 +81,11 @@ class TestApp(unittest.TestCase):
             self.assertEqual(u["choices"], ["a.mp4", "b.MOV"])
             self.assertEqual(u["value"], ["a.mp4"])
 
+    def test_a_second_start_is_not_queued(self):
+        # Gradio queues a repeated click by default and would run it after the first scan
+        runs = [f for f in app.build_ui().fns.values() if f.fn is app._run]
+        self.assertEqual([f.concurrency_limit for f in runs], [None])
+
     def test_window_address_carries_the_saved_theme(self):
         import launcher
         from unittest import mock

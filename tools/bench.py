@@ -79,7 +79,7 @@ def clean_frames(video: Path) -> dict[int, Path]:
         tmp = d.with_name(d.name + ".partial")
         tmp.mkdir(parents=True, exist_ok=True)
         print(f"  sampling {video.name}", flush=True)
-        sample_frames(next(video.glob("*.mp4")), Config(filter_name="unfiltered"), tmp)
+        sample_frames(next(video.glob("*.mp4")), Config(filter_name="unfiltered", frame_long_side=0), tmp)
         tmp.rename(d)
     sheet = load_sheet(validated_sheet(video))
     return {t: d / f"t{t:04d}.png" for t in sheet

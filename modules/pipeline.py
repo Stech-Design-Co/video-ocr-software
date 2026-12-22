@@ -107,6 +107,7 @@ class PartialRun:
     results: list[ReadResult]
     judge_results: list[ReadResult] | None
     stage: str
+    of: str = ""  # how many frames the whole video has: "97", or "about 97" when cancelled while sampling
 
 
 class Cancelled(Exception):
@@ -114,6 +115,7 @@ class Cancelled(Exception):
     def __init__(self, partial: PartialRun | None = None):
         super().__init__("Run cancelled by user")
         self.partial = partial
+        self.expected: int | None = None  # frames in the whole video, estimated, if sampling was cut short
 
 
 # --------------------------------------------------------------------------
@@ -282,10 +284,10 @@ def sample_frames(
         window = max(1, int(round(fps / cfg.samples_per_second)))  # frames per sample
         est_total = max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) // window)
         # Seconds per sample. Windows are whole frames, so a rate that doesn't divide the frame rate (0.7,
-        # 7) or exceeds it steps by the window's real length. Within 0.5% (a 29.97 fps video) it is the
-        # rate asked for, so one per second still counts 0, 1, 2.
-        step = window / fps
-        if abs(step * cfg.samples_per_second - 1) < 0.005:
+        # 7) or exceeds it steps by the window's real length. A 29.97 fps video counts as 30, so one per
+        # second is still labelled 0, 1, 2 (0.1% off the clock).
+        step, nominal = window / fps, max(1, round(fps))
+        if abs(fps / nominal - 1) < 0.005 and abs(window * cfg.samples_per_second - nominal) < 1e-6:
             step = 1 / cfg.samples_per_second
         method = cfg.sampling_method
         if method not in ("laplacian", "first_frame"):
@@ -448,6 +450,10 @@ def _sample_and_read(video_path, cfg, frames_dir, engine, frames, results, cache
             read_frames(arriving(), engine, progress=progress, cancel=cancel, sink=results, cache=cache,
                         total=lambda: len(frames) if sampler.done() else max(expected, len(frames)))
             sampler.result()  # raises what stopped the sampler, if anything did
+        except Cancelled as c:
+            if not sampler.done() or sampler.exception() is not None:
+                c.expected = max(expected, len(frames))
+            raise
         finally:
             stop.set()
     if not frames:
@@ -717,7 +723,7 @@ def finalize_partial(partial: PartialRun) -> Path:
         if fv.flagged:
             shutil.copy2(sf.frame_path, flagged_dir / sf.frame_path.name)
 
-    stamp = f"CANCELLED - PARTIAL ({len(results)} of {len(partial.frames)} frames read"
+    stamp = f"CANCELLED - PARTIAL ({len(results)} of {partial.of} frames read"
     stamp += f", {len(partial.judge_results)} with a second opinion)" if jr is not None else ")"
     with partial.settings_path.open("a", encoding="utf-8") as f:
         f.write(stamp + "\n")
@@ -793,6 +799,8 @@ def process_video(
             if cfg.backend == "endpoint" and cfg.validation.judge_swap_mode == "manual" \
                     and on_manual_swap is not None:
                 on_manual_swap()  # block until the user loads the judge model
+                if cancel is not None and cancel.is_set():  # cancelled instead: the judge may not be there
+                    raise Cancelled()
             if judge_engine is None:
                 judge_engine = make_engine(cfg, "judge")  # local: swaps the server to the judge
             if hasattr(judge_engine, "verify_model_available"):
@@ -826,13 +834,14 @@ def process_video(
         write_excel(video_path.stem, frames, results, validations, out_path)
         _log(f"total: {_fmt_hms(time.perf_counter() - run_t0)}")
         return out_path
-    except Cancelled:
+    except Cancelled as c:
+        of = f"about {c.expected}" if c.expected else str(len(frames))
         partial = PartialRun(
             cfg=cfg, base=base, settings_path=settings_path,
             frames=list(frames), results=list(results),
-            judge_results=(list(judge_list) if judge_list else None), stage=stage,
+            judge_results=(list(judge_list) if judge_list else None), stage=stage, of=of,
         )
-        _log(f"CANCELLED during {stage} ({len(results)} of {len(frames)} frames read)")
+        _log(f"CANCELLED during {stage} ({len(results)} of {of} frames read)")
         raise Cancelled(partial) from None
     except Exception:
         _log(traceback.format_exc())

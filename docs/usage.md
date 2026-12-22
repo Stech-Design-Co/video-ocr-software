@@ -63,7 +63,7 @@ All settings are explicit: nothing is inferred from the video or filename. Defau
 | Frames read per second | `1.0` | Sampling rate along the video's timeline. |
 | Pick the frame by | sharpest | Sharpest frame in each second (variance of Laplacian), or the first. |
 | Image filter | none | Greyscale, contrast (CLAHE), black and white, adaptive threshold. |
-| Frame size | 1024 px long side | Each frame is shrunk before it is saved and read (never enlarged). Full size, 1024 or 768. On 1,915 hand-checked frames, 1024 read about 2.7x faster and changed 3 readings, all flagged; 768 read about 3.4x faster and left 1 of its 3 changes unflagged. Changes only happen on frames caught mid-change, by 0.1 to 0.2. |
+| Frame size | 1024 px long side | Each frame is shrunk before it is saved and read (never enlarged). Full size, 1024 or 768. On 1,915 hand-checked frames, 1024 read about 2.7x faster and changed 3 readings, all flagged; 768 read about 3.4x faster and left 1 of its 3 changes unflagged. Of the 3 changes, two were 0.2 and one was 1.0, on a frame where the decimal point was unreadable. |
 | Reading format | `NN.N` | Expected digit/decimal pattern. |
 | Negative numbers | off | Whether a leading minus sign is valid. |
 | Reader model | `qwen3.5-9b` | Bundled choices: `qwen3.5-9b`, `qwen3-vl-8b`, `glm-4.6v-flash`. |

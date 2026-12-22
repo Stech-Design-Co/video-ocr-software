@@ -80,6 +80,16 @@ class PipelineTests(unittest.TestCase):
             out.mkdir()
             got = [f.second for f in pipeline.sample_frames(self.video, self.cfg, out)]
             self.assertEqual(got[:4], want, rate)
+        # 0.7/s on 30 fps is a frame every 43 frames, not every 1/0.7 s; 29.97 fps counts as 30; 0.4 fps works
+        for fps, rate, want in ((30, 0.7, [0, 1.433, 2.867]), (29.97, 1, [0, 1, 2]), (0.4, 1, [0, 2.5, 5])):
+            w = cv2.VideoWriter(str(self.tmp / "v.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), fps, (64, 48))
+            for _ in range(100):
+                w.write(np.full((48, 64, 3), 90, np.uint8))
+            w.release()
+            self.cfg.samples_per_second = rate
+            out = self.tmp / f"f{fps}"
+            out.mkdir()
+            self.assertEqual([f.second for f in pipeline.sample_frames(self.tmp / "v.mp4", self.cfg, out)][:3], want, fps)
 
     def test_picks_the_sharpest_frame_of_each_second(self):
         rng = np.random.default_rng(0)
@@ -204,6 +214,23 @@ class PipelineTests(unittest.TestCase):
         self.assertTrue(all(waited))
         self.assertEqual(load_workbook(out).active.max_row, 5)
         self.assertEqual([line.split(":")[0] for line in log[:2]], ["sampling", "reading"])
+
+    def test_partial_says_how_much_of_the_video_was_read(self):
+        make_video(self.video, seconds=5)
+        self.cfg.samples_per_second = 5
+        cancel, real = threading.Event(), pipeline._sharpest
+
+        def slow(window, scorers):
+            time.sleep(0.05)
+            return real(window, scorers)
+
+        log = []
+        with mock.patch.object(pipeline, "_sharpest", slow), self.assertRaises(pipeline.Cancelled) as c:
+            self.run_video(cancel=cancel, log=log.append,
+                           progress=lambda s, cur, n: cancel.set() if s == "reading" else None)
+        self.assertIn("of about 25 frames read)", log[-1])
+        pipeline.finalize_partial(c.exception.partial)
+        self.assertIn("of about 25 frames read)", c.exception.partial.settings_path.read_text(encoding="utf-8"))
 
     def test_cancel_while_still_sampling(self):
         cancel = threading.Event()

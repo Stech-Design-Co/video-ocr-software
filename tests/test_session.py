@@ -92,6 +92,16 @@ class SessionTest(unittest.TestCase):
         self.assertEqual(self.finish()[-1][0], "done")
         self.assertEqual(self.engines["judge"].calls, 4)
 
+    def test_cancel_at_the_swap_never_asks_for_the_judge(self):
+        self.cfg.validation.judge_swap_mode = "manual"
+        self.engines["judge"].verify_model_available = mock.Mock(side_effect=RuntimeError("not loaded"))
+        waiting = threading.Event()
+        self.start(lambda e, d: waiting.set() if e == "waiting_swap" else None)
+        self.assertTrue(waiting.wait(30))
+        self.s.cancel()
+        self.assertEqual(self.finish()[-1], ("cancelled", {"partial": True}))
+        self.assertTrue(self.s.save_partial().is_file())
+
     def test_error_ends_the_scan_and_frees_the_server(self):
         self.engines["reader"] = Fake(die_after=1)
         self.start()

@@ -26,10 +26,12 @@ includes the 1024 px frame size and the faster sampling.
 - The app starts about 3.6 s sooner, and Review opens its thumbnails about 7x faster.
 
 Fixes:
-- `time_s` is the real time in the video. At 2 frames a second, the reading at 9.5 s used to say 19.
+- `time_s` is the time in the video (a 29.97 fps video counts as 30, 0.1% off). At 2 frames a second, the reading at 9.5 s used to say 19.
   Corrections are now matched on the frame's file name.
 - **Check GPU**, **Remove model** and a second **Start** are refused while a scan runs; they could stop or
   replace the model in use. The model server also stops after a GPU check.
+- Cancelling while the scan waits for you to swap models by hand now offers the partial results instead of
+  ending in an error.
 - Cancelling during the second opinion keeps every finished reading; the second-opinion columns stay blank
   where it had not got to.
 - Videos and folders with `°`, `é` or similar in the name can be scanned (every scan of one failed before), and

@@ -4,7 +4,7 @@ What the carried-forward pipeline actually does. If v9.5.0 keeps this core, **th
 that must not regress**; if v9.5.0 replaces part of it, this is the baseline any replacement is
 measured against. Source of truth is the code in `../../modules/`; this file is the map, not a substitute for reading it.
 
-Five modules, ~1470 lines total, acyclic imports:
+The scan modules, acyclic imports:
 
 ```
 config.py       typed defaults only, no I/O
@@ -138,7 +138,7 @@ Outputs/<video>_<time>_<model>[_<run_name>]/
                     [validation] [hardware] [timing]
 ```
 
-Excel — one sheet per video, one row per sampled second:
+Excel — one sheet per video, one row per sampled frame:
 
 ```
 time_s, frame, raw_reading, judge_reading, parsed_value, format_check,
@@ -202,5 +202,5 @@ the calibrated cutoffs apply to the app's reads.
 Model manager (`models.py`): `status / download / delete` per `LOCAL_MODELS` name in the chosen
 folder. Downloads use `huggingface_hub` at the pinned commits in `config.MODEL_SOURCES` (the files
 the bench calibrated) and resume. Delete removes only that model's two files and its `.cache`, then
-the folder if empty; the UI stops the server first if it holds the model (Windows file lock).
+the folder if empty; `session.remove_model` refuses while the server is in use (Windows file lock).
 `make_engine` gets paths from `models.model_files` and names the Model manager when a file is missing.
