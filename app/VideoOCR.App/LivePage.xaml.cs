@@ -20,7 +20,7 @@ public sealed partial class LivePage : UserControl
     double? _low;
     bool _swap;
     DateTime? _cancelledAt;
-    string? _run;  // folder of the latest run
+    string? _run;  // folder of the video being read, or the last one; null until its first reading
 
     public bool Scanning { get; private set; }
 
@@ -46,7 +46,7 @@ public sealed partial class LivePage : UserControl
         Scanning = true;  // before the reply: events may come first
         _rows.Clear();
         (_flagged, _current, _total, _low, _swap, _cancelledAt) = (0, 0, 0, null, false, null);
-        (_where, _stage) = ($"{Path.GetFileName(videos[0])} (1 of {videos.Count})", "Starting…");
+        (_where, _stage) = ($"{Path.GetFileName(videos[0])} (1 of {videos.Count})", "");
         Log.Text = Note.Text = "";
         Show(DiscardButton, false);
         Show(SaveButton, false);
@@ -75,7 +75,7 @@ public sealed partial class LivePage : UserControl
         {
             case "scan.video":
                 _where = $"{(string)m["name"]!} ({(int)m["i"]!} of {(int)m["n"]!})";
-                (_stage, _current, _total, _low) = ("Starting…", 0, 0, null);
+                (_stage, _current, _total, _low, _run) = ("", 0, 0, null, null);
                 _rows.Clear();
                 break;
             case "scan.progress":
@@ -127,7 +127,7 @@ public sealed partial class LivePage : UserControl
         try
         {
             var rows = (await App.Window.AskAsync("runs.load", new() { ["run"] = run }))["rows"]!.AsArray();
-            if (_run != run) return; // the next video is already being read
+            if (_run != run) return; // the next video has begun
             _rows.Clear();
             foreach (var r in rows) _rows.Add(Reading.FromJson<Reading>(r!));
             ShowCounts();
@@ -138,13 +138,14 @@ public sealed partial class LivePage : UserControl
         }
     }
 
-    string Clock() => _elapsed.Elapsed.ToString(@"hh\:mm\:ss", CultureInfo.InvariantCulture);
+    string Clock() => _elapsed.Elapsed.ToString(@"hh\:mm\:ss\.fff", CultureInfo.InvariantCulture);
 
     void ShowStatus()
     {
         if (!Scanning) return;
         Status.Text = _swap
             ? $"{_where}  ·  Back-end pass complete. Load the second-opinion model on the server, then click Continue."
+            : _stage == "" ? $"Starting: loading the model for {_where}…  ·  {Clock()}"
             : $"{_where}  ·  {_stage} {_current} of {_total}  ·  {Clock()}";
         Bar.Value = _swap ? 1 : _total > 0 ? (double)_current / _total : 0;
         Show(ContinueButton, _swap);

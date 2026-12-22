@@ -84,15 +84,7 @@ public sealed partial class SettingsPage : UserControl
         var s = Main.Saved;
         if ((s.InputDir, s.OutputsDir, s.ModelsDir) == (InputDir.Text, OutputsDir.Text, ModelsDir.Text)) return;
         (s.InputDir, s.OutputsDir, s.ModelsDir) = (InputDir.Text, OutputsDir.Text, ModelsDir.Text);
-        try
-        {
-            Main.SaveSettings();
-            FolderNote.Text = "Saved.";
-        }
-        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
-        {
-            FolderNote.Text = $"Could not save: {e.Message}";
-        }
+        FolderNote.Text = Main.SaveSettings() ?? "Saved.";
         if (s.InputDir != "" && !Directory.Exists(s.InputDir)) FolderNote.Text += " Input folder not found: check the path.";
         if (!Directory.Exists(Main.ModelsDir)) FolderNote.Text += " Model storage folder not found: check the path, or download models below.";
         Main.Scan.RefreshVideos();
@@ -189,7 +181,7 @@ public sealed partial class SettingsPage : UserControl
     {
         if (_filling || Theme.SelectedIndex < 0 || App.Window is null) return;
         Main.Saved.Theme = Theme.SelectedIndex == 1 ? "light" : "dark";
-        Main.SaveSettings();
+        FolderNote.Text = Main.SaveSettings() ?? "";
         Main.ApplyTheme();
     }
 

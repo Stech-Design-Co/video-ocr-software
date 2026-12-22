@@ -61,6 +61,11 @@ public sealed partial class ReviewPage : UserControl
         }
         catch (EngineException e)
         {
+            _filling = true;
+            RunPick.SelectedItem = _run; // the run whose rows are on screen, not the one that failed
+            _filling = false;
+            EmptyBox.Visibility = Visibility.Collapsed;
+            Body.Visibility = Visibility.Visible;
             Message.Text = e.Message;
         }
     }

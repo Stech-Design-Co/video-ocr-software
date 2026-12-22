@@ -44,6 +44,9 @@
                 <Setter Property="TextWrapping" Value="Wrap" />
                 <Setter Property="Foreground" Value="{ThemeResource TextFillColorSecondaryBrush}" />
             </Style>
+            <Style x:Key="Problem" TargetType="TextBlock" BasedOn="{StaticResource Quiet}">
+                <Setter Property="Foreground" Value="{ThemeResource StopBrush}" />
+            </Style>
             <Style x:Key="Heading" TargetType="TextBlock" BasedOn="{StaticResource SubtitleTextBlockStyle}">
                 <Setter Property="AutomationProperties.HeadingLevel" Value="Level2" />
                 <Setter Property="FontSize" Value="17" />

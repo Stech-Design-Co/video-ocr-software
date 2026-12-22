@@ -228,6 +228,28 @@ public class WindowTests
     }
 
     [TestMethod]
+    public void TheNextVideoStartsWithAnEmptyTable()
+    {
+        Launch();
+        Fixture.Video(Path.Combine(_tmp, "in"), "next.mp4");
+        Press("RefreshButton");
+        Wait("both videos", () => Videos().Count == 2);
+        foreach (AutomationElement v in Videos()) Pattern<SelectionItemPattern>(v, SelectionItemPattern.Pattern).AddToSelection();
+        SlowReads(0.4);
+        Press("StartButton");
+        Wait("the second video", () => Text("Status").Contains("(2 of 2)"), 30);
+        int most = 0;
+        Wait("Done", () =>
+        {
+            most = Math.Max(most, int.TryParse(Text("ReadCount"), out int n) ? n : 0);
+            return Text("Status").StartsWith("Done in");
+        }, 30);
+        Assert.AreEqual(4, most);
+    }
+
+    AutomationElementCollection Videos() => Get("Picked").FindAll(TreeScope.Children, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem));
+
+    [TestMethod]
     public void ManualSwapWaitsForContinue()
     {
         Launch();
@@ -275,7 +297,11 @@ public class WindowTests
         Press("StartButton");
         Wait("a reading", () => Text("ReadCount") is not ("" or "0"));
         using (var engine = Engine()) engine.Kill();
+        Wait("the banner", () => Enabled("RestartButton"));
+        Page("NavReview");
+        Named("The engine is not running."); // on the page itself; the sidebar's text has no full stop
         Press("RestartButton");
+        Named("Nothing to see here!"); // Review looks again by itself
         Page("NavScan");
         Wait("Start to be on", () => Enabled("StartButton"));
         using var next = Engine();

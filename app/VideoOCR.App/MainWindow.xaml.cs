@@ -3,7 +3,6 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.UI.Xaml.Media;
 using VideoOCR.Core;
 
 namespace VideoOCR;
@@ -38,14 +37,28 @@ public sealed partial class MainWindow : Window
         Root.Loaded += async (_, _) =>
         {
             double scale = Root.XamlRoot.RasterizationScale;
-            AppWindow.Resize(new((int)(1280 * scale), (int)(880 * scale)));
+            var screen = DisplayArea.GetFromWindowId(AppWindow.Id, DisplayAreaFallback.Nearest).WorkArea;
+            var (width, height) = (Math.Min((int)(1280 * scale), screen.Width), Math.Min((int)(880 * scale), screen.Height));
+            AppWindow.MoveAndResize(new(screen.X + (screen.Width - width) / 2, screen.Y + (screen.Height - height) / 2, width, height));
             Nav.SelectedItem = NavScan;
             FormChanged();
             await StartEngineAsync();
         };
     }
 
-    public void SaveSettings() => Saved.Save(SettingsFile);
+    /// <summary>Null, or why the settings could not be saved: a read-only folder must not end the app.</summary>
+    public string? SaveSettings()
+    {
+        try
+        {
+            Saved.Save(SettingsFile);
+            return null;
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            return $"Could not save the settings: {e.Message}";
+        }
+    }
 
     public void ApplyTheme()
     {
@@ -105,11 +118,12 @@ public sealed partial class MainWindow : Window
             EngineReady = true;
             Scan.ShowState();
             Settings.ShowState();
+            if (Review.Visibility == Visibility.Visible) await Review.OpenAsync();
             await RefreshHealthAsync();
         }
         catch (Exception e) when (e is EngineException or System.ComponentModel.Win32Exception or IOException or UnauthorizedAccessException)
         {
-            EngineGone("The engine can't start", e.Message);
+            if (!EngineBar.IsOpen) EngineGone("The engine can't start", e.Message); // else it is already explained
         }
     }
 
@@ -126,7 +140,7 @@ public sealed partial class MainWindow : Window
             + "Readings already made are kept: scanning the same video again carries on from them.";
         EngineBar.IsOpen = true;
         HealthText.Text = "The engine is not running";
-        HealthText.Foreground = (Brush)Application.Current.Resources["StopBrush"];
+        HealthText.Style = (Style)Application.Current.Resources["Problem"];
         Live.EngineGone();
         Settings.EngineGone();
         Scan.ShowState();
@@ -171,7 +185,7 @@ public sealed partial class MainWindow : Window
         if (!EngineReady) return;
         int run = ++_healthRun;
         HealthText.Text = "Checking…";
-        HealthText.ClearValue(TextBlock.ForegroundProperty);
+        HealthText.Style = (Style)Application.Current.Resources["Quiet"];
         try
         {
             var form = CurrentForm();
@@ -180,7 +194,7 @@ public sealed partial class MainWindow : Window
             GpuText.Text = $"GPU: {(string?)r["gpu"] ?? "none found"}";
             var problems = r["problems"]!.AsArray().Select(p => (string)p!).ToList();
             HealthText.Text = problems.Count == 0 ? "Ready" : string.Join("\n", problems);
-            if (problems.Count > 0) HealthText.Foreground = (Brush)Application.Current.Resources["StopBrush"];
+            if (problems.Count > 0) HealthText.Style = (Style)Application.Current.Resources["Problem"];
         }
         catch (EngineException e)
         {
@@ -227,7 +241,11 @@ public sealed partial class MainWindow : Window
                                                 "Stop and close", cancel: "Keep scanning") != ContentDialogResult.Primary) return;
         if (Settings.Downloading && await AskUserAsync("A model is downloading", "Closing stops it. It carries on where it stopped the next time you download it.",
                                                        "Stop and close", cancel: "Keep downloading") != ContentDialogResult.Primary) return;
-        if (!await Review.MayLeaveAsync()) return;
+        if (!await Review.MayLeaveAsync())
+        {
+            ShowPage("review"); // where the corrections are, and why they could not be saved
+            return;
+        }
         _closing = true;
         AppWindow.Hide();
         if (_engine is not null) await _engine.ShutdownAsync();
