@@ -1,0 +1,112 @@
+<UserControl x:Class="VideoOCR.ScanPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ScrollViewer>
+            <StackPanel Padding="24,16,24,16" Spacing="8">
+                <TextBlock Text="Scan a video" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel Spacing="10">
+                        <Border x:Name="DropBox" AllowDrop="True" DragOver="DropOver" Drop="Dropped" Background="{ThemeResource PageBrush}"
+                                BorderBrush="{ThemeResource LineBrush}" BorderThickness="1" CornerRadius="6" Padding="16">
+                            <StackPanel Spacing="8">
+                                <StackPanel Orientation="Horizontal" Spacing="12" HorizontalAlignment="Center">
+                                    <TextBlock Text="Drop one or more videos here" VerticalAlignment="Center" />
+                                    <Button x:Name="BrowseButton" Content="Browse…" Click="BrowseClicked" AutomationProperties.Name="Browse for videos" />
+                                </StackPanel>
+                                <ItemsControl x:Name="DroppedList" IsTabStop="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <Grid ColumnSpacing="8">
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <TextBlock Text="{x:Bind}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                                <Button Grid.Column="1" Content="✕" Tag="{x:Bind}" Click="DropRemoved" AutomationProperties.Name="Remove this video" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                        <TextBlock Text="Or pick from your input folder" />
+                        <ListView x:Name="Picked" SelectionMode="Multiple" MaxHeight="190" DisplayMemberPath="Name" AutomationProperties.Name="Videos in your input folder" />
+                        <TextBlock x:Name="PickedNote" Style="{StaticResource Quiet}" Text="The folder is set under Settings. The list updates when you open this page." />
+                        <Button x:Name="RefreshButton" Content="&#x21BB; Refresh list" Click="RefreshClicked" />
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="What the display shows" Style="{StaticResource Heading}" />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel Spacing="8">
+                        <TextBox x:Name="FormatMask" Header="Reading format" Description="N is a digit. For 24.6, use NN.N." />
+                        <CheckBox x:Name="AllowNegative" Content="The display can show a minus sign" />
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="Checks" Style="{StaticResource Heading}" />
+                <TextBlock Style="{StaticResource Quiet}" Text="Doubtful readings get flagged for you to review. Nothing is ever changed." />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel Spacing="4">
+                        <CheckBox x:Name="Judge" Content="Second opinion: a second model reads every frame too (about twice as long)" />
+                        <CheckBox x:Name="TemporalCheck" Content="Sudden jumps: flag a reading that jumps away from its neighbours" />
+                        <CheckBox x:Name="RangeCheck" Content="Allowed range: flag readings outside these limits" />
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <NumberBox x:Name="RangeMin" Header="Min" Width="160" />
+                            <NumberBox x:Name="RangeMax" Header="Max" Width="160" />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <TextBlock Text="Frame size" Style="{StaticResource Heading}" />
+                <Border Style="{StaticResource Card}">
+                    <StackPanel Spacing="4">
+                        <RadioButtons x:Name="FrameSize" Header="Shrink each frame before the models read it" />
+                        <TextBlock Style="{StaticResource Quiet}" Text="Smaller is faster. In tests on 1,915 frames, 1024 and 768 each changed 3 readings: two by 0.2, and one by 1.0 where the decimal point was unreadable." />
+                    </StackPanel>
+                </Border>
+
+                <Expander x:Name="More" Header="More options" HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch" Margin="0,8,0,0">
+                    <StackPanel Spacing="12">
+                        <ComboBox x:Name="LocalReader" Header="Reader model" Width="320" SelectionChanged="ModelChanged" />
+                        <StackPanel Spacing="4">
+                            <ComboBox x:Name="LocalJudge" Header="Second-opinion model" Width="320" SelectionChanged="ModelChanged" />
+                            <TextBlock Style="{StaticResource Quiet}" Text="Must differ from the reader. Not used with a remote model server." />
+                        </StackPanel>
+                        <NumberBox x:Name="SamplesPerSecond" Header="Frames read per second of video" Description="1 = one reading each second." Width="320" HorizontalAlignment="Left" />
+                        <StackPanel>
+                            <RadioButtons x:Name="SamplingMethod" Header="Pick the frame by" />
+                            <TextBlock Style="{StaticResource Quiet}" Text="Sharpest is best for motion blur; first is faster." />
+                        </StackPanel>
+                        <StackPanel Spacing="4">
+                            <ComboBox x:Name="FilterName" Header="Image filter" Width="320" DisplayMemberPath="Label" />
+                            <TextBlock Style="{StaticResource Quiet}" Text="Applied before reading; the saved frame is what the model sees. None is what the confidence cutoffs were calibrated on." />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <NumberBox x:Name="TemporalWindow" Header="Jump check: neighbours compared" Width="260" VerticalAlignment="Top" />
+                            <NumberBox x:Name="TemporalCutoff" Header="Jump check: cutoff" Description="Lower flags more, higher flags fewer." Width="260" />
+                        </StackPanel>
+                        <CheckBox x:Name="ChecksEnabled" Content="Run the checks at all (off = read only, no flagging)" />
+                        <CheckBox x:Name="FormatCheck" Content="Flag readings that do not match the reading format" />
+                        <TextBox x:Name="SystemPrompt" Header="Instruction sent to the models" Description="Sent to both models for every frame."
+                                 AcceptsReturn="True" TextWrapping="Wrap" MinHeight="84" />
+                    </StackPanel>
+                </Expander>
+            </StackPanel>
+        </ScrollViewer>
+        <Grid Grid.Row="1" Padding="24,10,24,14" BorderBrush="{ThemeResource LineBrush}" BorderThickness="0,1,0,0" RowSpacing="6">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <TextBlock x:Name="Problem" Foreground="{ThemeResource StopBrush}" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
+            <Button x:Name="StartButton" Grid.Row="1" Content="Start scan" Style="{StaticResource AccentButtonStyle}" HorizontalAlignment="Stretch"
+                    Height="40" IsEnabled="False" Click="StartClicked" />
+        </Grid>
+    </Grid>
+</UserControl>

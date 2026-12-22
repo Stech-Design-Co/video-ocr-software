@@ -50,3 +50,7 @@ handoff-transcript.json
 /dist/
 /build.log
 /ui_settings.json
+
+# .NET build output
+/app/**/bin/
+/app/**/obj/

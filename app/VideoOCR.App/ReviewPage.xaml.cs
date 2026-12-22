@@ -1,0 +1,207 @@
+using System.Text.Json.Nodes;
+using Microsoft.UI.Xaml;
+using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
+using VideoOCR.Core;
+using Windows.System;
+
+namespace VideoOCR;
+
+public sealed record RunItem(string Name, string Path);
+
+public sealed partial class ReviewPage : UserControl
+{
+    const string Hint = "Click a frame to enlarge it here. Type a correction in the last column, then Save.";
+
+    List<ReviewRow> _rows = [];
+    Dictionary<string, string> _saved = [];  // corrections in the sheet, by frame file name
+    RunItem? _run;
+    bool _filling;                           // the page is setting its own controls: not a user's choice
+
+    public ReviewPage()
+    {
+        InitializeComponent();
+        _filling = true;
+        SortBy.ItemsSource = ReviewOrder.Choices;
+        SortBy.SelectedIndex = 0;
+        _filling = false;
+        ToScanButton.Click += (_, _) => App.Window.ShowPage("scan");
+    }
+
+    Dictionary<string, string> Typed() =>
+        _rows.Where(r => r.Correction.Trim() != "").ToDictionary(r => System.IO.Path.GetFileName(r.Frame), r => r.Correction.Trim());
+
+    public bool Unsaved
+    {
+        get
+        {
+            var typed = Typed();
+            return typed.Count != _saved.Count || typed.Any(c => _saved.GetValueOrDefault(c.Key) != c.Value);
+        }
+    }
+
+    /// <summary>A fresh look at the output folder: the newest run. Unsaved corrections keep their run on screen.</summary>
+    public async Task OpenAsync()
+    {
+        try
+        {
+            var reply = await App.Window.AskAsync("runs.list", new() { ["outputs_dir"] = App.Window.OutputsDir });
+            var runs = reply["runs"]!.AsArray().Select(r => new RunItem((string)r!["name"]!, (string)r["path"]!)).ToList();
+            bool keep = _run is not null && Unsaved;
+            if (keep && !runs.Contains(_run!)) runs.Insert(0, _run!);
+            _filling = true;
+            RunPick.ItemsSource = runs;
+            RunPick.SelectedItem = keep ? _run : runs.FirstOrDefault();
+            _filling = false;
+            EmptyBox.Visibility = runs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+            Body.Visibility = runs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            if (runs.Count == 0) (_run, _rows, _saved) = (null, [], []);
+            else if (!keep) await LoadAsync(runs[0]);
+        }
+        catch (EngineException e)
+        {
+            Message.Text = e.Message;
+        }
+    }
+
+    async Task LoadAsync(RunItem run)
+    {
+        var reply = await App.Window.AskAsync("runs.load", new() { ["run"] = run.Path });
+        _rows = [.. reply["rows"]!.AsArray().Select(r => Reading.FromJson<ReviewRow>(r!))];
+        foreach (var row in _rows) ((Reading)row).PropertyChanged += (_, _) => ShowCorrectionCount();
+        _saved = Typed();
+        _run = run;
+        Message.Text = "";
+        PreviewText.Text = Hint;
+        Preview.Source = null;
+        ShowTable();
+        ShowCorrectionCount();
+    }
+
+    void ShowTable()
+    {
+        var shown = ReviewOrder.Apply(_rows, FlaggedOnly.IsChecked == true, (string)SortBy.SelectedItem, Reverse.IsChecked == true);
+        Table.ItemsSource = shown;
+        CountText.Text = $"{shown.Count} of {_rows.Count} readings";
+    }
+
+    void ShowCorrectionCount() => CorrectionCount.Text = $"{Typed().Count} corrections (model readings are kept as read)";
+
+    /// <summary>True when it is fine to leave the run: nothing unsaved, or the user saved or dropped it.</summary>
+    public async Task<bool> MayLeaveAsync()
+    {
+        if (!Unsaved) return true;
+        var answer = await App.Window.AskUserAsync("Save your corrections?",
+            $"The corrections typed for {_run!.Name} are not saved yet.", "Save", "Don't save");
+        return answer == ContentDialogResult.Secondary || (answer == ContentDialogResult.Primary && await SaveAsync());
+    }
+
+    async void RunPicked(object sender, SelectionChangedEventArgs e)
+    {
+        if (_filling || RunPick.SelectedItem is not RunItem run || run == _run) return;
+        try
+        {
+            if (await MayLeaveAsync()) await LoadAsync(run);
+        }
+        catch (EngineException x)
+        {
+            Message.Text = x.Message;
+        }
+        _filling = true;
+        RunPick.SelectedItem = _run;  // still the old one if the user stayed, or loading failed
+        _filling = false;
+    }
+
+    void ViewChanged(object sender, RoutedEventArgs e)
+    {
+        if (!_filling) ShowTable();
+    }
+
+    async void RefreshClicked(object sender, RoutedEventArgs e)
+    {
+        if (!await MayLeaveAsync()) return;
+        foreach (var r in _rows) r.Correction = _saved.GetValueOrDefault(System.IO.Path.GetFileName(r.Frame), "");
+        await OpenAsync();
+    }
+
+    async void SaveClicked(object sender, RoutedEventArgs e) => await SaveAsync();
+
+    async Task<bool> SaveAsync()
+    {
+        if (_run is null) return true;
+        var typed = Typed();
+        try
+        {
+            var fields = new JsonObject(typed.Select(c => KeyValuePair.Create(c.Key, (JsonNode?)c.Value)));
+            var reply = await App.Window.AskAsync("runs.save_corrections", new() { ["run"] = _run.Path, ["corrections"] = fields });
+            _saved = typed;
+            Message.Text = $"Saved {typed.Count} corrections to {System.IO.Path.GetFileName((string)reply["sheet"]!)}";
+            return true;
+        }
+        catch (EngineException e)
+        {
+            Message.Text = $"Could not save: {e.Message}. Close the spreadsheet if it is open in Excel.";
+            return false;
+        }
+    }
+
+    void RowShown(ListViewBase sender, ContainerContentChangingEventArgs e)
+    {
+        if (!e.InRecycleQueue) ((ReviewRow)e.Item).LoadThumbnail(XamlRoot?.RasterizationScale ?? 1);
+    }
+
+    async void FrameClicked(object sender, RoutedEventArgs e)
+    {
+        var row = (ReviewRow)((FrameworkElement)sender).DataContext;
+        try
+        {
+            Preview.Source = await Pictures.LoadAsync(row.Frame);
+            PreviewText.Text = $"{row.TimeLabel}  ·  read {row.Text}";
+        }
+        catch (Exception x) when (x is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
+        {
+            Preview.Source = null;
+            PreviewText.Text = $"{row.TimeLabel}: the frame can't be opened ({x.Message})";
+        }
+    }
+
+    // Typing replaces what is there, so the box starts with everything selected; a double-click edits it.
+    void CorrectionFocused(object sender, RoutedEventArgs e)
+    {
+        var box = (TextBox)sender;
+        DispatcherQueue.TryEnqueue(() => box.SelectAll()); // after the click has placed the caret
+    }
+
+    void CorrectionDoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
+    {
+        var box = (TextBox)sender;
+        DispatcherQueue.TryEnqueue(() => box.Select(box.Text.Length, 0));
+    }
+
+    void CorrectionKey(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key != VirtualKey.Enter) return;
+        e.Handled = true;
+        FocusNext((ReviewRow)((FrameworkElement)sender).DataContext);
+    }
+
+    void FocusNext(ReviewRow row)
+    {
+        int next = Table.Items.IndexOf(row) + 1;
+        if (next >= Table.Items.Count) return;
+        Table.ScrollIntoView(Table.Items[next]);
+        Table.UpdateLayout();
+        if (Table.ContainerFromIndex(next) is { } container && Find<TextBox>(container) is { } box) box.Focus(FocusState.Keyboard);
+    }
+
+    static T? Find<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (int i = 0; i < VisualTreeHelper.GetChildrenCount(parent); i++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, i);
+            if ((child as T ?? Find<T>(child)) is { } found) return found;
+        }
+        return null;
+    }
+}

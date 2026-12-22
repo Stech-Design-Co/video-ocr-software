@@ -1,0 +1,96 @@
+<UserControl x:Class="VideoOCR.SettingsPage"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:VideoOCR">
+    <ScrollViewer>
+        <StackPanel Padding="24,16,24,16" Spacing="8">
+            <TextBlock Text="Settings" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+
+            <TextBlock Text="Folders" Style="{StaticResource Heading}" />
+            <TextBlock Style="{StaticResource Quiet}" Text="Click Browse, or paste a full path such as D:\Lab\Videos. Saved automatically." />
+            <Border Style="{StaticResource Card}">
+                <Grid ColumnSpacing="8" RowSpacing="12">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <TextBox x:Name="InputDir" Header="Input folder" Description="Videos found here can be picked on the Scan page." LostFocus="FolderLeft" />
+                    <Button Grid.Column="1" Content="Browse…" Tag="InputDir" Click="BrowseClicked" VerticalAlignment="Center" AutomationProperties.Name="Browse for the input folder" />
+                    <TextBox x:Name="OutputsDir" Grid.Row="1" Header="Output folder" Description="Each scan gets its own folder here, with the spreadsheet inside." LostFocus="FolderLeft" />
+                    <Button Grid.Row="1" Grid.Column="1" Content="Browse…" Tag="OutputsDir" Click="BrowseClicked" VerticalAlignment="Center" AutomationProperties.Name="Browse for the output folder" />
+                    <TextBox x:Name="ModelsDir" Grid.Row="2" Header="Model storage folder" Description="Models are 7 to 10 GB each." LostFocus="FolderLeft" />
+                    <Button Grid.Row="2" Grid.Column="1" Content="Browse…" Tag="ModelsDir" Click="BrowseClicked" VerticalAlignment="Center" AutomationProperties.Name="Browse for the model storage folder" />
+                    <TextBlock x:Name="FolderNote" Grid.Row="3" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                </Grid>
+            </Border>
+
+            <TextBlock Text="Models" Style="{StaticResource Heading}" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel Spacing="10">
+                    <ItemsControl x:Name="ModelTable" IsTabStop="False">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="local:ModelRow">
+                                <Grid ColumnSpacing="12" Padding="0,3,0,3">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="180" />
+                                        <ColumnDefinition Width="120" />
+                                        <ColumnDefinition Width="100" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{x:Bind Name}" />
+                                    <TextBlock Grid.Column="1" Text="{x:Bind State}" />
+                                    <TextBlock Grid.Column="2" Text="{x:Bind Size}" />
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ComboBox x:Name="ModelPick" Header="Model" Width="200" />
+                        <Button x:Name="DownloadButton" Content="Download" VerticalAlignment="Bottom" Click="DownloadClicked" />
+                        <Button x:Name="RemoveButton" Content="Remove" Style="{StaticResource StopButton}" VerticalAlignment="Bottom" Click="RemoveClicked" />
+                        <Button x:Name="RefreshButton" Content="Refresh" VerticalAlignment="Bottom" Click="RefreshClicked" />
+                    </StackPanel>
+                    <ProgressBar x:Name="DownloadBar" Maximum="1" Visibility="Collapsed" AutomationProperties.Name="Download progress" />
+                    <TextBlock x:Name="ModelNote" TextWrapping="Wrap" />
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Remote model server" Style="{StaticResource Heading}" />
+            <Border Style="{StaticResource Card}">
+                <StackPanel Spacing="10">
+                    <CheckBox x:Name="Remote" Content="Use a remote server instead of the models on this computer" Click="RemoteChanged" />
+                    <TextBlock Style="{StaticResource Quiet}" Text="LM Studio or any OpenAI-compatible API." />
+                    <StackPanel x:Name="RemoteBox" Spacing="10" Visibility="Collapsed">
+                        <TextBox x:Name="BaseUrl" Header="Base URL" />
+                        <TextBox x:Name="RemoteReader" Header="Reader model id" LostFocus="RemoteIdLeft" />
+                        <TextBox x:Name="RemoteJudge" Header="Second-opinion model id" Description="Must differ from the reader." LostFocus="RemoteIdLeft" />
+                        <PasswordBox x:Name="ApiKey" Header="API key" Description="Leave empty for LM Studio." />
+                        <RadioButtons x:Name="JudgeSwap" Header="Second-opinion model swap" MaxColumns="2">
+                            <x:String>auto</x:String>
+                            <x:String>manual</x:String>
+                        </RadioButtons>
+                        <TextBlock Style="{StaticResource Quiet}" Text="auto: the server loads it on demand. manual: you load it and click Continue." />
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <TextBlock Text="Look" Style="{StaticResource Heading}" />
+            <Border Style="{StaticResource Card}">
+                <RadioButtons x:Name="Theme" Header="Theme" MaxColumns="2" SelectionChanged="ThemeChanged">
+                    <x:String>Dark</x:String>
+                    <x:String>Light</x:String>
+                </RadioButtons>
+            </Border>
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,8,0,0">
+                <Button x:Name="GpuButton" Content="Check GPU" Click="GpuClicked" />
+                <Button x:Name="BackButton" Content="Back to Scan a video" Click="BackClicked" />
+            </StackPanel>
+            <TextBlock x:Name="GpuNote" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

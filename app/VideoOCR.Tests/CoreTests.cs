@@ -1,0 +1,126 @@
+using System.Diagnostics;
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using VideoOCR.Core;
+
+namespace VideoOCR.Tests;
+
+[TestClass]
+public class CoreTests
+{
+    static async Task<(EngineClient, JsonObject)> HelloAsync()
+    {
+        var engine = new EngineClient(Fixture.Python, [Fixture.FakeHost], Path.Combine(Fixture.NewFolder(), "engine.log"));
+        engine.Listen();
+        return (engine, await engine.AskAsync("hello", new() { ["protocol"] = EngineClient.Protocol }));
+    }
+
+    [TestMethod]
+    public async Task DefaultsAreTheEnginesOwn()
+    {
+        var (engine, hello) = await HelloAsync();
+        using (engine)
+        {
+            var want = hello["defaults"]!.AsObject();
+            var got = new ScanForm().ToConfig();
+            foreach (var (name, value) in got)
+                Assert.IsTrue(want.ContainsKey(name) && JsonNode.DeepEquals(Plain(want[name]), Plain(value)), $"{name}: engine {want[name]}, app {value}");
+        }
+        static JsonNode? Plain(JsonNode? n) => n is JsonValue v && double.TryParse(v.ToJsonString(), out var d) ? JsonValue.Create(d) : n is null ? null : JsonNode.Parse(n.ToJsonString());
+    }
+
+    [TestMethod]
+    public async Task AnotherProtocolIsRefused()
+    {
+        var (engine, _) = await HelloAsync();
+        using (engine)
+            await Assert.ThrowsExactlyAsync<EngineException>(() => engine.AskAsync("hello", new() { ["protocol"] = 99 }));
+    }
+
+    [TestMethod]
+    public async Task ShutdownLeavesNoProcess()
+    {
+        var (engine, _) = await HelloAsync();
+        using var process = Process.GetProcessById(engine.ProcessId);
+        bool died = false;
+        engine.Died += () => died = true;
+        await engine.ShutdownAsync();
+        Assert.IsTrue(process.WaitForExit(5000));
+        Assert.IsFalse(died, "asked to stop is not a crash");
+        await Assert.ThrowsExactlyAsync<EngineException>(() => engine.AskAsync("hello"));
+    }
+
+    [TestMethod]
+    public async Task ACrashIsReportedAndAnswersWhoIsWaiting()
+    {
+        var (engine, _) = await HelloAsync();
+        using (engine)
+        {
+            var died = new TaskCompletionSource();
+            engine.Died += died.SetResult;
+            Process.GetProcessById(engine.ProcessId).Kill();
+            await died.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            await Assert.ThrowsExactlyAsync<EngineException>(() => engine.AskAsync("hello"));
+        }
+    }
+
+    [TestMethod]
+    [DataRow(0, "00:00")]
+    [DataRow(9.5, "00:09.5")]
+    [DataRow(75, "01:15")]
+    [DataRow(1.433, "00:01.433")]
+    [DataRow(59.9996, "01:00")]
+    [DataRow(6000, "100:00")]
+    public void TimeLabels(double seconds, string want) => Assert.AreEqual(want, Reading.Label(seconds));
+
+    [TestMethod]
+    public void SortRules()
+    {
+        Reading R(double t, string text, double? conf, int flags, string corr = "") =>
+            new() { Time = t, Text = text, Confidence = conf, Flags = [.. Enumerable.Repeat("x", flags)], Correction = corr };
+        List<Reading> rows = [R(0, "9.0", 0.9, 0), R(1, "??", null, 2), R(2, "10.0", 0.5, 1, "10.1"), R(3, "9.0", 0.9, 1)];
+        string Order(string by, bool flagged = false, bool reverse = false) =>
+            string.Concat(ReviewOrder.Apply(rows, flagged, by, reverse).Select(r => r.Time));
+        Assert.AreEqual("0123", Order("t"));
+        Assert.AreEqual("0321", Order("Model reading"), "as numbers, unreadable last");
+        Assert.AreEqual("2031", Order("Conf"), "N/A last");
+        Assert.AreEqual("1230", Order("Flags"), "most first");
+        Assert.AreEqual("2013", Order("Correction"), "corrected first");
+        Assert.AreEqual("321", Order("t", flagged: true, reverse: true));
+    }
+
+    [TestMethod]
+    public void FoldersAreCleaned()
+    {
+        Assert.AreEqual(@"D:\Lab\Videos", AppSettings.CleanFolder("  \"D:\\Lab\\Videos\" "));
+        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        Assert.AreEqual(home + @"\Videos", AppSettings.CleanFolder(@"~\Videos"));
+        Assert.AreEqual(home + @"\Videos", AppSettings.CleanFolder(@"%USERPROFILE%\Videos"));
+        Assert.AreEqual(@"C:\App\models", AppSettings.FullPath(@"C:\App", "models"));
+        Assert.AreEqual(@"D:\M", AppSettings.FullPath(@"C:\App", @"D:\M"));
+    }
+
+    [TestMethod]
+    public void SettingsFileKeepsV9sKeys()
+    {
+        var file = Path.Combine(Fixture.NewFolder(), "ui_settings.json");
+        Assert.AreEqual("dark", AppSettings.Load(file).Theme, "no file");
+        File.WriteAllText(file, "{broken");
+        Assert.AreEqual("Outputs", AppSettings.Load(file).OutputsDir, "broken file");
+        new AppSettings { InputDir = @"D:\é", Theme = "light", LiveOpen = false }.Save(file);
+        CollectionAssert.AreEquivalent(new[] { "input_dir", "outputs_dir", "models_dir", "theme", "live_open" },
+            JsonNode.Parse(File.ReadAllText(file))!.AsObject().Select(p => p.Key).ToArray());
+        Assert.AreEqual((@"D:\é", "light", false), (AppSettings.Load(file).InputDir, AppSettings.Load(file).Theme, AppSettings.Load(file).LiveOpen));
+    }
+
+    [TestMethod]
+    public void OneModelCannotCheckItself()
+    {
+        var form = new ScanForm { LocalJudge = "qwen3.5-9b" };
+        Assert.IsNotNull(form.Problem());
+        Assert.IsNull((form with { Judge = false }).Problem());
+        Assert.IsNull((form with { ChecksEnabled = false }).Problem());
+        Assert.IsNotNull((new ScanForm { Remote = true, RemoteReader = "a", RemoteJudge = " A " }).Problem());
+        Assert.IsNull(new ScanForm().Problem());
+    }
+}

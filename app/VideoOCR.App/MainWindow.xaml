@@ -1,0 +1,42 @@
+<Window x:Class="VideoOCR.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="using:VideoOCR"
+        Title="Video OCR">
+    <Grid x:Name="Root" Background="{ThemeResource PageBrush}" RequestedTheme="Dark">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+        <InfoBar x:Name="EngineBar" Severity="Error" IsClosable="False" Title="The engine stopped">
+            <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,0,0,12">
+                <Button x:Name="RestartButton" Content="Restart engine" Click="RestartClicked" />
+                <Button Content="Open log" Click="OpenLogClicked" />
+            </StackPanel>
+        </InfoBar>
+        <NavigationView x:Name="Nav" Grid.Row="1" PaneDisplayMode="Left" OpenPaneLength="230" IsSettingsVisible="False"
+                        IsBackButtonVisible="Collapsed" IsPaneToggleButtonVisible="False" PaneTitle="Video OCR"
+                        SelectionChanged="NavChanged">
+            <NavigationView.MenuItems>
+                <NavigationViewItem x:Name="NavScan" Content="Scan a video" Tag="scan" />
+                <NavigationViewItem x:Name="NavLive" Content="Live progress" Tag="live" />
+                <NavigationViewItem x:Name="NavReview" Content="Review results" Tag="review" />
+            </NavigationView.MenuItems>
+            <NavigationView.PaneFooter>
+                <StackPanel Padding="16,0,16,12" Spacing="4">
+                    <TextBlock x:Name="GpuText" Text="GPU: checking…" Style="{StaticResource Quiet}" />
+                    <TextBlock x:Name="HealthText" Text="Checking…" Style="{StaticResource Quiet}" AutomationProperties.LiveSetting="Polite" />
+                    <TextBlock x:Name="WhoText" Style="{StaticResource Quiet}" />
+                    <TextBlock x:Name="VersionText" Style="{StaticResource Quiet}" />
+                    <Button x:Name="SettingsButton" Content="⚙ Settings" HorizontalAlignment="Stretch" Margin="0,6,0,0" Click="SettingsClicked" />
+                </StackPanel>
+            </NavigationView.PaneFooter>
+            <Grid>
+                <local:ScanPage x:Name="Scan" x:FieldModifier="public" />
+                <local:LivePage x:Name="Live" x:FieldModifier="public" Visibility="Collapsed" />
+                <local:ReviewPage x:Name="Review" x:FieldModifier="public" Visibility="Collapsed" />
+                <local:SettingsPage x:Name="Settings" x:FieldModifier="public" Visibility="Collapsed" />
+            </Grid>
+        </NavigationView>
+    </Grid>
+</Window>
