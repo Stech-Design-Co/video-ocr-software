@@ -9,6 +9,8 @@ datas, binaries, hidden = [], [], []
 for pkg in ("gradio", "gradio_client", "safehttpx", "groovy", "huggingface_hub"):  # hub: imported lazily by models.download
     d, b, h = collect_all(pkg)
     datas += d; binaries += b; hidden += h
+# Gradio's demo videos, pictures and tables: not used, and a release holds no media at all
+datas = [d for d in datas if not {"media_assets", "test_data"} & set(Path(d[1]).parts) or d[0].endswith(".py")]
 
 a = Analysis(
     ["modules/launcher.py"],
