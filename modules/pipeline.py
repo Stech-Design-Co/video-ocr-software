@@ -60,7 +60,9 @@ def make_engine(cfg: Config, role: str) -> ChatEngine:
         if _SERVER is None:
             _SERVER = LlamaServer(_outputs_root(cfg) / "_logs")
         url = _SERVER.start(weights, mmproj, name)
-        return ChatEngine(url, name, cfg.system_prompt, cfg.temperature, cfg.top_k, structured="grammar")
+        engine = ChatEngine(url, name, cfg.system_prompt, cfg.temperature, cfg.top_k, structured="grammar")
+        engine.in_flight = 2  # see read_frames; other servers get one request at a time
+        return engine
     model = cfg.backend_model_id if role == "reader" else cfg.judge_model_id
     return ChatEngine(cfg.base_url, model, cfg.system_prompt, cfg.temperature, cfg.top_k,
                       api_key=cfg.api_key or None)
@@ -349,6 +351,10 @@ def read_frames(
     is a jsonl file of earlier reads: a frame with the same bytes and engine
     settings reuses its stored ReadResult (reads are deterministic), and every new
     read is appended at once, so a killed run resumes where it stopped.
+
+    An engine with `in_flight` = 2 gets the next frame while it still reads this one,
+    so the bundled server never waits for the next request. It still reads one frame
+    at a time: the readings and their confidence are exactly the same.
     """
     results: list[ReadResult] = sink if sink is not None else []
     done: dict[str, ReadResult] = {}
@@ -364,14 +370,14 @@ def read_frames(
             except (ValueError, KeyError, TypeError):
                 continue  # a half-written last line from a killed run
     total = len(frames)
-    for i, sf in enumerate(frames, start=1):
-        if cancel is not None and cancel.is_set():
-            raise Cancelled()
-        key = _cache_key(sf.frame_path, engine) if cache is not None else None
-        r = done.get(key)
+    in_flight = getattr(engine, "in_flight", 1)
+    cancelled = False
+    asked: deque = deque()  # (cache key, stored result or None, read in progress or None), oldest first
+
+    def settle() -> None:
+        key, r, reading = asked.popleft()
         if r is None:
-            # engine.read accepts a path and fails fast if the file is missing.
-            r = engine.read(sf.frame_path)
+            r = reading.result()
             if cache is not None:
                 cache.parent.mkdir(parents=True, exist_ok=True)
                 with cache.open("a", encoding="utf-8") as f:
@@ -379,7 +385,23 @@ def read_frames(
                 done[key] = r
         results.append(r)
         if progress is not None:
-            progress(stage, i, total)
+            progress(stage, len(results), total)
+
+    with ThreadPoolExecutor(in_flight) as readers:
+        for sf in frames:
+            if cancel is not None and cancel.is_set():
+                cancelled = True
+                break
+            key = _cache_key(sf.frame_path, engine) if cache is not None else None
+            r = done.get(key)
+            # engine.read accepts a path and fails fast if the file is missing.
+            asked.append((key, r, readers.submit(engine.read, sf.frame_path) if r is None else None))
+            if len(asked) >= in_flight:
+                settle()
+        while asked:  # also on cancel: a read already asked for is kept
+            settle()
+    if cancelled:
+        raise Cancelled()
     return results
 
 

@@ -2,6 +2,7 @@
 import sys
 import tempfile
 import threading
+import time
 import unittest
 from pathlib import Path
 from unittest import mock
@@ -182,6 +183,42 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(col("judge"), ["agree", None, None, None])
         self.assertEqual(col("confidence"), [1, "N/A", "N/A", "N/A"])
         self.assertIn("4 of 4 frames read, 1 with a second opinion", (out.parent / "settings.txt").read_text())
+
+    def test_two_in_flight_keeps_order_cache_and_cancel(self):
+        class Slow(Fake):  # the first read of each pair ends last
+            in_flight = 2
+            busy = peak = 0
+            lock = threading.Lock()
+
+            def read(self, image):
+                with self.lock:
+                    self.busy += 1
+                    self.peak = max(self.peak, self.busy)
+                time.sleep(0.05 if int(Path(image).stem[1:]) % 2 else 0.15)
+                r = super().read(image)
+                with self.lock:
+                    self.busy -= 1
+                return r
+
+        one = [r[2] for r in load_workbook(self.run_video(Fake())).active.iter_rows(values_only=True)]
+        (self.tmp / "out" / pipeline.CACHE_NAME).unlink()
+        e = Slow()
+        two = [r[2] for r in load_workbook(self.run_video(e)).active.iter_rows(values_only=True)]
+        self.assertEqual((two, e.calls, e.peak), (one, 4, 2))
+        (self.tmp / "out" / pipeline.CACHE_NAME).unlink()
+        cancel = threading.Event()
+        with self.assertRaises(pipeline.Cancelled) as c:
+            self.run_video(Slow(), cancel=cancel, progress=lambda s, cur, n: cancel.set() if s == "reading" else None)
+        self.assertEqual([r.raw_text for r in c.exception.partial.results], one[1:3])  # the one asked for is kept
+        self.assertTrue(pipeline.finalize_partial(c.exception.partial).is_file())
+        rest = Slow()
+        self.run_video(rest)
+        self.assertEqual(rest.calls, 2)  # resumes from the cache
+        with self.assertRaisesRegex(RuntimeError, "killed"):
+            self.cfg.system_prompt = "other"
+            dying = Slow(die_after=1)
+            dying.system_prompt = "other"
+            self.run_video(dying)
 
     def test_run_log_written(self):
         out = self.run_video()
