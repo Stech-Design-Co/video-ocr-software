@@ -82,7 +82,7 @@ in the code once 9.5.9 is tagged.
 
 ### 3.1 Window and sidebar
 - [ ] Own window, title "Video OCR", opens at 1280 x 880, no console
-- [ ] Starting it again while it runs shows the running app and doesn't start a second engine
+- [x] Starting it again while it runs shows the running app and doesn't start a second engine
 - [ ] Sidebar pages: **Scan a video**, **Live progress**, **Review results**; the current one is highlighted
 - [ ] Sidebar foot, in order: GPU name (or "GPU: none found"), health line, "Reader: … / Judge: …",
       version, **Settings** button
@@ -124,11 +124,11 @@ Under **More options** (folded by default):
 | Flag readings that do not match the reading format | checkbox | on | `validation.format_check` |
 | Instruction sent to the models | 3-line text | `SYSTEM_PROMPT` | `system_prompt` |
 
-- [ ] All help texts carried over, including the frame-size descriptions with their measured numbers
+- [x] All help texts carried over, including the frame-size descriptions with their measured numbers
 - [ ] Dropped and picked videos are merged in order, each one once
 - [ ] The input list also refreshes when the page opens
-- [ ] **Start scan** jumps to Live progress and is disabled while a scan runs
-- [ ] Starting with no video says "No video selected. Go to Scan a video and add one."
+- [x] **Start scan** jumps to Live progress and is disabled while a scan runs
+- [x] Starting with no video says "No video selected. Go to Scan a video and add one."
 - [ ] Scan choices are **not** remembered between launches (only the five settings in 3.5 are)
 
 ### 3.3 Live progress
@@ -140,17 +140,17 @@ Under **More options** (folded by default):
 - [ ] Run log, one line per timing entry
 - [ ] **Cancel** becomes "Cancelling…" and stops at the next frame. Videos still waiting are dropped
 - [ ] After a cancel: **Save partial results** writes `<run>_PARTIAL.xlsx`, and **Discard partial** writes nothing
-- [ ] Manual model swap (remote only): the scan pauses, and **Continue (second-opinion model loaded)** resumes it
-- [ ] Errors show as `ERROR - <type>: <message>`, and the scan stops there
+- [x] Manual model swap (remote only): the scan pauses, and **Continue (second-opinion model loaded)** resumes it
+- [x] Errors show as `ERROR - <type>: <message>`, and the scan stops there
 - [ ] **Open spreadsheet**, **Open run folder** and **Review results** buttons; the first two say so when there's nothing to open yet
-- [ ] When a scan ends, the model server stops and video memory is freed
+- [x] When a scan ends, the model server stops and video memory is freed
 
 ### 3.4 Review results
 - [ ] Opens on the newest run in the output folder, and looks again each time the page opens
-- [ ] With no runs: "Nothing to see here!" and a **Scan a video** button
+- [x] With no runs: "Nothing to see here!" and a **Scan a video** button
 - [ ] Run list, newest first. A full spreadsheet is preferred over a PARTIAL one
 - [ ] **Refresh runs**, **Flagged only** (on by default), **Sort by** and **Reverse**
-- [ ] Sort rules, with ties in time order: `t`; reading as a number, unreadable last; confidence, `N/A`
+- [x] Sort rules, with ties in time order: `t`; reading as a number, unreadable last; confidence, `N/A`
       last; flags, most first; corrected rows first
 - [ ] Columns: `t` (mm:ss), Frame (110 px thumbnail, or a red "missing" tag), Model reading, Conf
       (3 decimals or `N/A`), Flags (yellow tags), Correction
@@ -160,12 +160,12 @@ Under **More options** (folded by default):
 - [ ] Clicking a frame enlarges it at the side with its time and reading, and it stays in view while scrolling
 - [ ] Typing on a Correction replaces what's there, **and the first key is kept**; double-click edits it
 - [ ] Corrections on rows hidden by the filter are kept
-- [ ] **Save corrections** writes only the `correction` column. Clearing a box clears its cell
+- [x] **Save corrections** writes only the `correction` column. Clearing a box clears its cell
 - [ ] A failed save says to close the spreadsheet if it's open in Excel
 
 ### 3.5 Settings
 - [ ] Input, output and model folders. Each has a text box and **Browse…**, and saves by itself
-- [ ] Pasted paths are cleaned: quotes and spaces removed, `~` and `%VARIABLES%` expanded
+- [x] Pasted paths are cleaned: quotes and spaces removed, `~` and `%VARIABLES%` expanded
 - [ ] Says so when the input or model folder doesn't exist
 - [ ] Models table (model, state, GB) with **Download**, **Remove** (asks first) and **Refresh**
 - [ ] An interrupted download resumes when run again
@@ -174,13 +174,13 @@ Under **More options** (folded by default):
 - [ ] Theme: Dark (default) or Light, applied at once and at the next start
 - [ ] **Check GPU** with its green, yellow or warning answer
 - [ ] **Back to Scan a video**
-- [ ] `ui_settings.json` beside the app keeps the same five keys: `input_dir`, `outputs_dir`, `models_dir`, `theme`, `live_open`
+- [x] `ui_settings.json` beside the app keeps the same five keys: `input_dir`, `outputs_dir`, `models_dir`, `theme`, `live_open`
 - [ ] The API key is never written to disk, a log or a command line. (Today it isn't saved or logged)
 
 ### 3.6 Files on disk (must not change)
-- [ ] Run folder `<video>_<YYYYmmdd-HHMMSS>_<model>`, never overwritten
-- [ ] `<video>.xlsx`: same 14 columns, red-filled flagged rows, confidence colour scale, frozen header, chart
-- [ ] `all_frames/`, `flagged_frames/` (copies), `settings.txt`, `run.log`
+- [x] Run folder `<video>_<YYYYmmdd-HHMMSS>_<model>`, never overwritten
+- [x] `<video>.xlsx`: same 14 columns, red-filled flagged rows, confidence colour scale, frozen header, chart
+- [x] `all_frames/`, `flagged_frames/` (copies), `settings.txt`, `run.log`
 - [ ] `read_cache.jsonl` in the output folder. A v9.5.9 cache must still work in v10, and the reverse
 - [ ] Runs made by v9.5.x open in v10's Review page
 

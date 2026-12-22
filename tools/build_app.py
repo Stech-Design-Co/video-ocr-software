@@ -23,7 +23,8 @@ def main():
         sys.exit(f"{app} exists. Choose an empty folder.")
     zipper = shutil.which("7z") or Path("C:/Program Files/7-Zip/7z.exe")
     version = re.search(r"<Version>(.+?)</Version>", PROJECT.read_text(encoding="utf-8"))[1]
-    run("dotnet", "publish", PROJECT, "-c", "Release", "-o", app, "-nologo")
+    # build, not publish: publish leaves out the compiled pages, and the window can't open without them
+    run("dotnet", "build", PROJECT, "-c", "Release", "-o", app, "-nologo")
     run(sys.executable, "-m", "PyInstaller", "VideoOCR.Engine.spec", "--noconfirm", "--distpath", app, "--workpath", out / "build")
     # zipped before it ever runs, so no settings, logs or results can be inside
     archive = out / f"VideoOCR-v{version}-windows-x64.zip"

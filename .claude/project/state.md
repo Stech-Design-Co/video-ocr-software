@@ -83,3 +83,9 @@ v9.5.0 detail: `spec.md`.
 - v9.5.9 (2026-12-22): `time_s` is real seconds; the running scan lives in `session.py`, which v10's
   engine host reuses; frames are read while the rest are sampled. Confidence must be bit-identical for a
   speed-up to be kept.
+- v10 (2026-12-22, branch `night/2026-12-22-v10`, not merged, tagged or released): WinUI 3 window in `app/` on the
+  Python engine (`modules/host.py`, one JSON message per line); the Gradio app stays. Plan pieces 0 to 10 built.
+  The packed engine gives the same spreadsheets and images as v9.5.9 on both reference clips, in the same time.
+  Build: `python tools/build_app.py OUT`. Tests: build `app/VideoOCR.App` in Release, then `dotnet test` in
+  `app/VideoOCR.Tests` (drives the real window on fake models). Open: pieces 11 and 12, and the lines of the
+  plan's section 3 that are not ticked.
