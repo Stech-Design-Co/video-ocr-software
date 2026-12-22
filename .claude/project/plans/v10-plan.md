@@ -81,9 +81,9 @@ wording unless a line says otherwise. Items marked **(9.5.9)** aren't in the rep
 in the code once 9.5.9 is tagged.
 
 ### 3.1 Window and sidebar
-- [ ] Own window, title "Video OCR", opens at 1280 x 880, no console
+- [x] Own window, title "Video OCR", opens at 1280 x 880, no console
 - [x] Starting it again while it runs shows the running app and doesn't start a second engine
-- [ ] Sidebar pages: **Scan a video**, **Live progress**, **Review results**; the current one is highlighted
+- [x] Sidebar pages: **Scan a video**, **Live progress**, **Review results**; the current one is highlighted
 - [x] Sidebar foot, in order: GPU name (or "GPU: none found"), health line, "Reader: … / Judge: …",
       version, **Settings** button
 - [ ] Health line shows "Ready" or red tags. The possible problems are: server found no GPU, server
@@ -132,12 +132,12 @@ Under **More options** (folded by default):
 - [ ] Scan choices are **not** remembered between launches (only the five settings in 3.5 are)
 
 ### 3.3 Live progress
-- [ ] Status line: `<video> (i of n) · <stage> x of y · <elapsed>`. Stages: Starting, Sampling,
+- [x] Status line: `<video> (i of n) · <stage> x of y · <elapsed>`. Stages: Starting, Sampling,
       Reading, Judging, Validating
-- [ ] Progress bar, plus three counts: Read, Flagged (yellow), Lowest confidence
-- [ ] Before any scan: "Nothing running. Start a scan first."
+- [x] Progress bar, plus three counts: Read, Flagged (yellow), Lowest confidence
+- [x] Before any scan: "Nothing running. Start a scan first."
 - [ ] Readings table with columns `t`, `Reading`, `Conf`, `Flags`. It folds, and the fold is remembered
-- [ ] Run log, one line per timing entry
+- [x] Run log, one line per timing entry
 - [ ] **Cancel** becomes "Cancelling…" and stops at the next frame. Videos still waiting are dropped
 - [ ] After a cancel: **Save partial results** writes `<run>_PARTIAL.xlsx`, and **Discard partial** writes nothing
 - [x] Manual model swap (remote only): the scan pauses, and **Continue (second-opinion model loaded)** resumes it
@@ -154,7 +154,7 @@ Under **More options** (folded by default):
       last; flags, most first; corrected rows first
 - [ ] Columns: `t` (mm:ss), Frame (110 px thumbnail, or a red "missing" tag), Model reading, Conf
       (3 decimals or `N/A`), Flags (yellow tags), Correction
-- [ ] Model reading and Correction in large bold type (26 px)
+- [x] Model reading and Correction in large bold type (26 px)
 - [ ] The reading shows as the model wrote it (`24.0`, not `24`). Reuse `uistate._reading`
 - [ ] "x of y readings" and "n corrections (model readings are kept as read)"
 - [ ] Clicking a frame enlarges it at the side with its time and reading, and it stays in view while scrolling
@@ -171,7 +171,7 @@ Under **More options** (folded by default):
 - [ ] An interrupted download resumes when run again
 - [ ] **Use a remote server instead of the models on this computer** (`backend`). When on, it shows Base URL, Reader model id,
       Second-opinion model id, API key (hidden) and Second-opinion model swap (auto / manual)
-- [ ] Theme: Dark (default) or Light, applied at once and at the next start
+- [x] Theme: Dark (default) or Light, applied at once and at the next start
 - [ ] **Check GPU** with its green, yellow or warning answer
 - [ ] **Back to Scan a video**
 - [x] `ui_settings.json` beside the app keeps the same five keys: `input_dir`, `outputs_dir`, `models_dir`, `theme`, `live_open`

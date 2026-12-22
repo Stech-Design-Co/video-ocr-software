@@ -2,7 +2,12 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:core="using:VideoOCR.Core">
-    <ScrollViewer>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <ScrollViewer>
         <StackPanel Padding="24,16,24,16" Spacing="12">
             <TextBlock Text="Live progress" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
             <Border Style="{StaticResource Card}">
@@ -77,17 +82,23 @@
             </Expander>
             <TextBox x:Name="Log" Header="Run log" Description="Per-stage timing; also saved with the run." IsReadOnly="True" AcceptsReturn="True"
                      Height="180" ScrollViewer.VerticalScrollBarVisibility="Auto" />
-            <TextBlock x:Name="Note" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
-            <Button x:Name="ContinueButton" Content="Continue (second-opinion model loaded)" Style="{StaticResource AccentButtonStyle}" Visibility="Collapsed" Click="ContinueClicked" />
-            <StackPanel Orientation="Horizontal" Spacing="8">
-                <Button x:Name="CancelButton" Content="Cancel" Style="{StaticResource StopButton}" Visibility="Collapsed" Click="CancelClicked" />
-                <Button x:Name="ForceButton" Content="Force stop" Style="{StaticResource StopButton}" Visibility="Collapsed" Click="ForceClicked" />
-                <Button x:Name="DiscardButton" Content="Discard partial" Visibility="Collapsed" Click="DiscardClicked" />
-                <Button x:Name="SaveButton" Content="Save partial results" Visibility="Collapsed" Click="SaveClicked" />
-                <Button x:Name="SheetButton" Content="Open spreadsheet" Click="SheetClicked" />
-                <Button x:Name="FolderButton" Content="Open run folder" Click="FolderClicked" />
-                <Button x:Name="ReviewButton" Content="Review results" Style="{StaticResource AccentButtonStyle}" Click="ReviewClicked" />
-            </StackPanel>
         </StackPanel>
-    </ScrollViewer>
+        </ScrollViewer>
+        <!-- outside the scrolling part: Cancel must always be in sight -->
+        <Border Grid.Row="1" Padding="24,12,24,12" BorderBrush="{ThemeResource LineBrush}" BorderThickness="0,1,0,0">
+            <StackPanel Spacing="8">
+                <TextBlock x:Name="Note" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+                <Button x:Name="ContinueButton" Content="Continue (second-opinion model loaded)" Style="{StaticResource AccentButtonStyle}" Visibility="Collapsed" Click="ContinueClicked" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button x:Name="CancelButton" Content="Cancel" Style="{StaticResource StopButton}" Visibility="Collapsed" Click="CancelClicked" />
+                    <Button x:Name="ForceButton" Content="Force stop" Style="{StaticResource StopButton}" Visibility="Collapsed" Click="ForceClicked" />
+                    <Button x:Name="DiscardButton" Content="Discard partial" Visibility="Collapsed" Click="DiscardClicked" />
+                    <Button x:Name="SaveButton" Content="Save partial results" Visibility="Collapsed" Click="SaveClicked" />
+                    <Button x:Name="SheetButton" Content="Open spreadsheet" Click="SheetClicked" />
+                    <Button x:Name="FolderButton" Content="Open run folder" Click="FolderClicked" />
+                    <Button x:Name="ReviewButton" Content="Review results" Style="{StaticResource AccentButtonStyle}" Click="ReviewClicked" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
 </UserControl>

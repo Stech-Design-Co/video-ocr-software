@@ -220,6 +220,8 @@ public class WindowTests
         Assert.IsFalse(Enabled("GpuButton"));
         Assert.IsFalse(Enabled("RemoveButton"));
         Page("NavLive");
+        foreach (var id in new[] { "CancelButton", "SheetButton", "FolderButton", "ReviewButton" })
+            Assert.IsFalse(Get(id).Current.IsOffscreen, $"{id} needs scrolling to be seen");
         Press("CancelButton");
         Wait("cancelled", () => Text("Status").StartsWith("Cancelled. Keep"));
         Press("SaveButton");
