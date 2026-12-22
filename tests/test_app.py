@@ -33,21 +33,42 @@ class TestApp(unittest.TestCase):
         app._edited([["00:00.5", "", "", "", "", " "]], rv)
         self.assertEqual(rv["corr"], {})
 
-    def test_gpu_check_and_remove_are_refused_during_a_scan(self):
+    def test_busy_is_said_not_raised(self):
         from unittest import mock
-        with mock.patch.object(app, "_build_config"), mock.patch.object(app, "check_gpu", return_value="green") as check, \
-                mock.patch.object(app.models, "delete") as delete, mock.patch.object(app.pipeline, "_SERVER") as server:
-            with app._BUSY:
-                self.assertEqual(app._check_gpu(), app._BUSY_MSG)
-                self.assertEqual(app._model_delete("models", "qwen3.5-9b")[0], app._BUSY_MSG)
-                self.assertIn(app._BUSY_MSG, list(app._run(["a.mp4"], [], ""))[-1][0])
-            check.assert_not_called()
-            delete.assert_not_called()
-            server.stop.assert_not_called()
-            self.assertEqual(app._check_gpu(), "green")
-            server.stop.assert_called_once()
-            self.assertIn("deleted", app._model_delete("models", "qwen3.5-9b")[0])
-        self.assertFalse(app._BUSY.locked())
+        busy = mock.Mock(side_effect=app.session.Busy)
+        with mock.patch.object(app, "_build_config"), mock.patch.object(app, "SESSION", mock.Mock(
+                start=busy, check_gpu=busy, remove_model=busy)):
+            self.assertIn("is running", app._check_gpu())
+            self.assertIn("is running", app._model_delete("models", "qwen3.5-9b")[0])
+            self.assertIn("is running", list(app._run(["a.mp4"], [], ""))[-1][0])
+
+    def test_every_setting_reaches_its_own_field(self):
+        c = app._build_config("NNN.NN", True, False, False, False, False, True, 1, 99, 7, 2.5, "qwen3-vl-8b",
+                              "qwen3.5-9b", 2, "first_frame", "contrast", "read it", True, "http://x/v1", "r-id", "j-id",
+                              "key", "manual", "out", "mods", 768)
+        v = c.validation
+        self.assertEqual((c.format_mask, c.allow_negative, v.enabled, v.format_check, v.judge, v.temporal_check,
+                          v.range_check, v.range_min, v.range_max, v.temporal_window, v.temporal_cutoff, c.local_reader),
+                         ("NNN.NN", True, False, False, False, False, True, 1, 99, 7, 2.5, "qwen3-vl-8b"))
+        self.assertEqual((c.local_judge, c.samples_per_second, c.sampling_method, c.filter_name, c.system_prompt,
+                          c.backend, c.base_url, c.backend_model_id, c.judge_model_id, c.api_key, v.judge_swap_mode,
+                          c.outputs_dir, c.models_dir, c.frame_long_side),
+                         ("qwen3.5-9b", 2, "first_frame", "contrast", "read it", "endpoint", "http://x/v1", "r-id",
+                          "j-id", "key", "manual", "out", "mods", 768))
+
+    def test_run_streams_a_scan_to_the_page(self):
+        from unittest import mock
+        def start(vids, cfg, emit):
+            for e in (("video", {"name": "a.mp4", "i": 1, "n": 1}), ("log", {"line": "sampling: 1 s"}),
+                      ("progress", {"stage": "reading", "current": 2, "total": 4}), ("flagged", {"count": 1}),
+                      ("video_done", {"sheet": "run/a.xlsx"}), ("done", {})):
+                emit(*e)
+        with mock.patch.object(app, "_build_config"), mock.patch.object(app, "SESSION", mock.Mock(start=start)), \
+                mock.patch.object(app, "_live_rows", return_value=([["00:00", "24.0", "0.990", ""]], "0.99")):
+            last = list(app._run(["a.mp4"], [], ""))[-1]
+        self.assertIn("Done in", last[0])
+        self.assertIn('Flagged<b class="fl">1', last[0])
+        self.assertEqual(last[2], "sampling: 1 s")
 
     def test_refresh_inputs_keeps_picks_that_still_exist(self):
         import tempfile

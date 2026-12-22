@@ -23,9 +23,6 @@ import functools
 import html
 import os
 import queue
-import re
-import subprocess
-import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -38,19 +35,13 @@ from config import LOCAL_MODELS, Config
 import models
 import pipeline
 import runtime
+import session
 import uistate
-from pipeline import process_video, finalize_partial, check_gpu, Cancelled, _fmt_hms
+from pipeline import _fmt_hms
 
 VERSION = "v9.5.6"
 
-# Module-level coordination (single local user, one run at a time).
-_SWAP = threading.Event()        # manual judge-swap gate
-_CANCEL = threading.Event()      # cancel flag for the active run
-_PARTIAL: dict[str, object] = {"val": None}  # last cancelled run's PartialRun
-_SESSION: dict[str, object] = {"run": None}  # run folder (Path) of this session's latest scan
-_BUSY = threading.Lock()         # held while a scan or GPU check uses the one model server
-_BUSY_MSG = "A scan or GPU check is running. Try again when it finishes."
-_SENTINEL = object()             # "worker finished" marker on the queue
+SESSION = session.Session()     # the one scan at a time (single local user)
 
 PAGES = ["Scan a video", "Live progress", "Review results"]
 VIDEO_TYPES = (".mp4", ".mov", ".avi", ".mkv")
@@ -156,35 +147,18 @@ def _build_config(
     outputs_dir, models_dir, frame_long_side,
 ) -> Config:
     """Map the widget values onto an explicit Config (HARD RULE #5). Same order as `settings` in build_ui."""
-    cfg = Config()
-    cfg.samples_per_second = float(samples_per_second)
-    cfg.sampling_method = sampling_method
-    cfg.filter_name = filter_name
-    cfg.frame_long_side = int(frame_long_side)
-    cfg.format_mask = format_mask
-    cfg.allow_negative = bool(allow_negative)
-    cfg.system_prompt = system_prompt
-    cfg.base_url = base_url
-    cfg.backend_model_id = backend_model_id
-    cfg.judge_model_id = judge_model_id
-    cfg.backend = "endpoint" if remote else "local"
-    cfg.local_reader = local_reader
-    cfg.local_judge = local_judge
-    cfg.models_dir = models_dir
-    cfg.outputs_dir = outputs_dir
-    cfg.api_key = api_key
-    v = cfg.validation
-    v.enabled = bool(val_enabled)
-    v.format_check = bool(format_check)
-    v.range_check = bool(range_check)
-    v.temporal_check = bool(temporal_check)
-    v.judge = bool(judge)
-    v.range_min = float(range_min) if range_min not in (None, "") else None
-    v.range_max = float(range_max) if range_max not in (None, "") else None
-    v.temporal_window = int(temporal_window)
-    v.temporal_cutoff = float(temporal_cutoff)
-    v.judge_swap_mode = judge_swap_mode
-    return cfg
+    return session.config_from_dict({
+        "samples_per_second": samples_per_second, "sampling_method": sampling_method, "filter_name": filter_name,
+        "frame_long_side": frame_long_side, "format_mask": format_mask, "allow_negative": allow_negative,
+        "system_prompt": system_prompt, "base_url": base_url, "backend_model_id": backend_model_id,
+        "judge_model_id": judge_model_id, "backend": "endpoint" if remote else "local",
+        "local_reader": local_reader, "local_judge": local_judge, "models_dir": models_dir,
+        "outputs_dir": outputs_dir, "api_key": api_key,
+        "validation.enabled": val_enabled, "validation.format_check": format_check,
+        "validation.range_check": range_check, "validation.temporal_check": temporal_check,
+        "validation.judge": judge, "validation.range_min": range_min, "validation.range_max": range_max,
+        "validation.temporal_window": temporal_window, "validation.temporal_cutoff": temporal_cutoff,
+        "validation.judge_swap_mode": judge_swap_mode})
 
 
 def _input_videos(in_dir: str) -> list[str]:
@@ -208,12 +182,12 @@ def _live_rows(run: Path) -> tuple[list[list], str]:
 
 
 def _run(files, picked, in_dir, *settings):
-    """Run the pipeline over each video in turn in a worker thread, streaming status to the UI.
+    """Scan the videos through the session, streaming status to the UI.
 
     Yields (dash, live table, log, continue_btn, cancel_btn, discard_btn, save_btn, start_btn).
-    The worker runs process_video; progress events arrive on a queue and the generator yields
-    once per event (no timer, no animated widget). On cancellation the Discard / Save-partial
-    buttons appear and the videos still waiting are dropped.
+    The session's events arrive on a queue and the generator yields once per batch of events (no
+    timer, no animated widget). On cancellation the Discard / Save-partial buttons appear and the
+    videos still waiting are dropped.
     """
     hide = gr.update(visible="hidden")
     show = gr.update(visible=True)
@@ -228,142 +202,104 @@ def _run(files, picked, in_dir, *settings):
         return
 
     cfg = _build_config(*settings)
-    if not _BUSY.acquire(blocking=False):  # e.g. started from a second window
-        yield (_dash(_BUSY_MSG), gr.update(), gr.update(), hide, hide, hide, hide, start_on)
-        return
-    state = {"flagged": 0, "log": [], "out": None, "error": None, "cancelled": False, "name": "", "i": 0}
     q: "queue.Queue" = queue.Queue()
-    _SWAP.clear()
-    _CANCEL.clear()
-    _PARTIAL["val"] = None
-
-    def prog(stage, cur, total):
-        q.put((stage, cur, total))
-
-    def log_cb(line):
-        state["log"].append(line)
-        q.put(("__log__", 0, 0))  # wake the generator so the log refreshes
-
-    def flag_cb(n):
-        state["flagged"] += n
-
-    def manual_gate():
-        q.put(("__await_swap__", 0, 0))
-        _SWAP.wait()
-        _SWAP.clear()
-
-    def worker():
-        try:
-            for i, video in enumerate(vids, start=1):
-                state["i"], state["name"] = i, video.name
-                state["out"] = str(process_video(
-                    video, cfg, on_manual_swap=manual_gate, progress=prog,
-                    on_flagged=flag_cb, log=log_cb, cancel=_CANCEL))
-                _SESSION["run"] = Path(state["out"]).parent
-        except Cancelled as c:
-            _PARTIAL["val"] = c.partial
-            _SESSION["run"] = c.partial.base if c.partial else _SESSION["run"]
-            state["cancelled"] = True
-        except Exception as exc:  # surface failures loudly (HARD RULE #4)
-            state["error"] = f"{type(exc).__name__}: {exc}"
-        finally:
-            if pipeline._SERVER is not None:
-                pipeline._SERVER.stop()  # free the VRAM while idle; the next scan loads the reader anyway
-            _BUSY.release()
-            q.put(_SENTINEL)
-
-    threading.Thread(target=worker, daemon=True).start()
+    try:
+        SESSION.start(vids, cfg, lambda event, data: q.put((event, data)))
+    except session.Busy as e:  # e.g. started from a second window
+        yield (_dash(str(e)), gr.update(), gr.update(), hide, hide, hide, hide, start_on)
+        return
     yield (_dash(f"Starting: loading the model for {vids[0].name}…"), gr.update(value=[]), "",
            hide, cancel_live, hide, hide, start_off)
 
     start = time.time()
-    cur = total = read = 0
+    cur = total = read = flagged = i = 0
+    name, sheet, log = "", "", []
     stage_label = "Starting…"
     await_swap = False
-    done = False
-    while not done:
-        first = q.get()                     # block until something happens
-        items = [first]
+    last = None
+    while last is None:
+        items = [q.get()]                   # block until something happens
         try:                                # drain queued events, coalesce to latest
             while True:
                 items.append(q.get_nowait())
         except queue.Empty:
             pass
-        if any(it is _SENTINEL for it in items):
-            done = True
-        if any(it == ("__await_swap__", 0, 0) for it in items):
-            await_swap = True
-        progs = [it for it in items
-                 if it is not _SENTINEL and it[0] not in ("__await_swap__", "__log__")]
-        if progs:
-            st, cur, total = progs[-1]
-            stage_label = _STAGE_LABEL.get(st, st)
-            read = cur if st == "reading" else read
-            await_swap = False              # real progress resumed
-        if done:
+        for event, data in items:
+            if event == "progress":
+                cur, total = data["current"], data["total"]
+                stage_label = _STAGE_LABEL.get(data["stage"], data["stage"])
+                read = cur if data["stage"] == "reading" else read
+                await_swap = False          # real progress resumed
+            elif event == "waiting_swap":
+                await_swap = True
+            elif event == "video":
+                name, i = data["name"], data["i"]
+            elif event == "log":
+                log.append(data["line"])
+            elif event == "flagged":
+                flagged += data["count"]
+            elif event == "video_done":
+                sheet = data["sheet"]
+            else:
+                last = event, data
+        console = "\n".join(log)
+        if last:
             break
-        where = f"{state['name']} ({state['i']} of {len(vids)})  ·  "
-        console = "\n".join(state["log"])
+        where = f"{name} ({i} of {len(vids)})  ·  "
         if await_swap:
             yield (_dash(where + "Back-end pass complete. Load the second-opinion model on the "
-                        "server, then click Continue.", 1.0, read, state["flagged"]), gr.update(), console,
+                        "server, then click Continue.", 1.0, read, flagged), gr.update(), console,
                    show, cancel_live, hide, hide, start_off)
         else:
             elapsed = _fmt_hms(time.time() - start)
             yield (_dash(f"{where}{stage_label} {cur} of {total}  ·  {elapsed}",
-                         cur / total if total else 0.0, read, state["flagged"]), gr.update(), console,
+                         cur / total if total else 0.0, read, flagged), gr.update(), console,
                    hide, cancel_live, hide, hide, start_off)
 
     # --- terminal states ---
     elapsed = time.time() - start
-    console = "\n".join(state["log"])
-    if state["cancelled"]:
-        yield (_dash("Cancelled. Keep the partial results, or discard them?", 0, read, state["flagged"]),
+    if last[0] == "cancelled":
+        yield (_dash("Cancelled. Keep the partial results, or discard them?", 0, read, flagged),
                gr.update(), console, hide, hide, show, show, start_on)
-    elif state["error"]:
-        yield (_dash(f"ERROR - {state['error']}", 0, read, state["flagged"]), gr.update(), console,
+    elif last[0] == "error":
+        yield (_dash(f"ERROR - {last[1]['message']}", 0, read, flagged), gr.update(), console,
                hide, hide, hide, hide, start_on)
     else:
-        rows, low = _live_rows(Path(state["out"]).parent)
-        yield (_dash(f"Done in {_fmt_hms(elapsed)}.", 1.0, len(rows), state["flagged"], low),
+        rows, low = _live_rows(Path(sheet).parent)
+        yield (_dash(f"Done in {_fmt_hms(elapsed)}.", 1.0, len(rows), flagged, low),
                gr.update(value=rows), console, hide, hide, hide, hide, start_on)
 
 
 def _continue():
     """Signal the blocked judge-swap gate to proceed."""
-    _SWAP.set()
+    SESSION.resume()
     return gr.update(visible="hidden")
 
 
 def _cancel():
-    """Request cancellation; also release a blocked manual-swap gate."""
-    _CANCEL.set()
-    _SWAP.set()
+    SESSION.cancel()
     return gr.update(interactive=False, value="Cancelling…")
 
 
 def _discard():
     """Drop the cancelled run's partial results - no spreadsheet."""
-    _PARTIAL["val"] = None
+    SESSION.discard_partial()
     return ("Discarded. No spreadsheet written.", gr.update(visible="hidden"), gr.update(visible="hidden"))
 
 
 def _save_partial():
     """Write a clearly-stamped PARTIAL Excel from the cancelled run."""
-    p = _PARTIAL["val"]
-    if p is None:
-        return "Nothing to save.", gr.update(visible="hidden"), gr.update(visible="hidden")
     try:
-        msg = f"Saved PARTIAL results -> {finalize_partial(p)}"
+        path = SESSION.save_partial()
+        msg = f"Saved PARTIAL results -> {path}" if path else "Nothing to save."
     except Exception as e:  # fail loud
         msg = f"ERROR saving partial: {type(e).__name__}: {e}"
-    _PARTIAL["val"] = None
     return msg, gr.update(visible="hidden"), gr.update(visible="hidden")
 
 
 def _open(what: str):
     """Open this session's latest run folder, or its spreadsheet, in Windows (this is a desktop app)."""
-    run = _SESSION["run"]
+    run = SESSION.run
     target = run if what == "folder" else uistate.sheet_of(run) if run else None
     if not target:
         gr.Info("Nothing to open yet. Scan a video first.")
@@ -388,30 +324,23 @@ def _model_download(models_dir, name):
 def _model_delete(models_dir, name):
     if not name:  # the user cancelled the confirm box
         return gr.update(), gr.update()
-    if not _BUSY.acquire(blocking=False):
-        return _BUSY_MSG, gr.update()
     try:
-        models.delete(models_dir, name)
+        SESSION.remove_model(models_dir, name)
         return f"{name} deleted.", models.status(models_dir)
+    except session.Busy as e:
+        return str(e), gr.update()
     except Exception as e:
         return f"⚠️ Delete failed: {type(e).__name__}: {e}", models.status(models_dir)
-    finally:
-        _BUSY.release()
 
 
 def _check_gpu(*settings):
     """Probe whether the model server is using the dGPU (green) or iGPU/CPU (yellow)."""
-    if not _BUSY.acquire(blocking=False):
-        return _BUSY_MSG
     try:
-        cfg = _build_config(*settings)
-        return check_gpu(cfg)
+        return SESSION.check_gpu(_build_config(*settings))
+    except session.Busy as e:
+        return str(e)
     except Exception as e:
         return f"⚠️ GPU check failed: {type(e).__name__}: {e}"
-    finally:
-        if pipeline._SERVER is not None:
-            pipeline._SERVER.stop()  # as after a scan: no video memory held while idle
-        _BUSY.release()
 
 
 # --- settings page ---
@@ -457,24 +386,12 @@ def _load_folders():
 
 @functools.lru_cache(maxsize=1)  # nvidia-smi takes ~3 s; the GPU doesn't change while the app runs
 def _gpu_line() -> str:
-    gpus = pipeline._nvidia_smi_query()
-    return f"GPU: {gpus[0][2]}" if gpus else "GPU: none found"
+    return f"GPU: {session.gpu_name() or 'none found'}"
 
 
 def _self_test(models_dir: str, reader: str, judge: str) -> str:
-    """Startup check: the bundled model server runs and sees a GPU, and both models are downloaded."""
-    problems = []
-    try:
-        exe, _ = runtime.pick_backend()
-        out = subprocess.run([str(exe), "--list-devices"], capture_output=True, text=True, timeout=60,
-                             creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout
-        if not re.search(r"^\s*(CUDA|Vulkan)\d+:", out, re.M):
-            problems.append("The model server found no GPU.")
-    except Exception as e:  # missing runtime folder, blocked exe
-        problems.append(f"The model server can't start: {e}")
-    state = {row[0]: row[1] for row in models.status(models_dir)}
-    problems += [f"{m} is not downloaded (Settings > Models)." for m in dict.fromkeys([reader, judge])
-                 if state.get(m) != "installed"]
+    """Startup check, as Markdown: Ready, or what is missing."""
+    problems = session.health(models_dir, reader, judge)
     return "Ready" if not problems else "  \n".join(f'<span class="tag no">{html.escape(p)}</span>' for p in problems)
 
 
