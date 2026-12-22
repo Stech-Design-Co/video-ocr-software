@@ -137,6 +137,36 @@ class CorrectionsTest(unittest.TestCase):
             uistate.run_rows(self.run.parent / "unplugged")
 
 
+class OpenFolderTest(unittest.TestCase):
+    def setUp(self):
+        self.root = Path(tempfile.mkdtemp())
+
+    def test_a_run_itself(self):
+        for name in ("plain", "odd é° [1] #%", "p"):
+            run = make_run(self.root, name, partial=name == "p")
+            self.assertEqual(uistate.open_folder(run), [run])
+
+    def test_a_folder_of_runs_newest_first(self):
+        old, new = make_run(self.root, "a"), make_run(self.root, "b", partial=True)
+        os.utime(uistate.sheet_of(old), (1_000_000, 1_000_000))
+        (self.root / "notes.xlsx").write_bytes(b"not a result")  # a stray sheet doesn't make the folder a run
+        self.assertEqual(uistate.open_folder(self.root), [new, old])
+
+    def test_a_run_without_its_frames_still_opens(self):
+        run = make_run(self.root, "r")
+        (run / "all_frames").rmdir()
+        self.assertEqual(uistate.open_folder(run), [run])
+        self.assertEqual(len(uistate.run_rows(run)), 3)
+
+    def test_what_is_wrong_is_said(self):
+        run = make_run(self.root, "r")
+        uistate.sheet_of(run).unlink()
+        for folder, says in ((run, "spreadsheet is missing"), (self.root, "no results in"),
+                             (run / "all_frames", "no results in"), (self.root / "gone", "not there any more")):
+            with self.assertRaisesRegex(uistate.RunError, says):
+                uistate.open_folder(folder)
+
+
 class HalfSecondTest(unittest.TestCase):
     def test_two_readings_a_second_keep_their_times_and_corrections(self):
         run = Path(tempfile.mkdtemp()) / "r"

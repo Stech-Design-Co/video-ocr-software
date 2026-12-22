@@ -71,6 +71,34 @@ def _sheet(run: Path) -> Path:
     return sheet
 
 
+def _is_result(sheet: Path) -> bool:
+    """A spreadsheet of readings, by its first row."""
+    try:
+        wb = load_workbook(sheet, read_only=True)
+    except Exception:  # not a spreadsheet at all
+        return False
+    try:
+        head = next(wb.active.iter_rows(max_row=1, values_only=True), ())
+        return {"time_s", "frame"} <= set(head)
+    finally:
+        wb.close()
+
+
+def open_folder(folder: Path) -> list[Path]:
+    """The runs in a folder the user picked: the folder itself if it is a run, else the runs inside it, newest
+    first. Only reads."""
+    sheet, frames = sheet_of(folder), (Path(folder) / "all_frames").is_dir()
+    if sheet and (frames or _is_result(sheet)):
+        return [Path(folder)]
+    if frames:
+        _sheet(folder)  # says it is missing
+    if runs := list_runs(folder):
+        return runs
+    if not Path(folder).is_dir():
+        _sheet(folder)
+    raise RunError(f"There are no results in {Path(folder).name}. Pick the folder that holds the spreadsheet and all_frames.")
+
+
 def _text(v) -> str:
     return "" if v is None else f"{v:g}" if isinstance(v, float) else str(v)
 

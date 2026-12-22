@@ -1,6 +1,7 @@
 """The engine host, driven as the app drives it: a child process, JSON lines both ways, fake models."""
 import json
 import queue
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -86,6 +87,27 @@ class HostTest(unittest.TestCase):
         self.assertEqual([r["read"] for r in rows], [e["read"] for e in readings])
         self.assertTrue(self.ask("runs.save_corrections", run=run["path"], corrections={"t0001.png": "21.5"})["ok"])
         self.assertEqual([r["corr"] for r in self.ask("runs.load", run=run["path"])["rows"]], ["", "21.5", "", ""])
+
+    def test_open_a_run_from_anywhere(self):
+        """A run moved elsewhere, at a path over Windows' usual 260 characters; opening it writes nothing."""
+        self.assertTrue(self.scan()["ok"])
+        self.until(*self.END)
+        run = Path(self.ask("runs.list", outputs_dir=self.out)["runs"][0]["path"])
+        far = Path("\\\\?\\" + str(self.tmp / ("é° [1] " + "x" * 90) / ("y" * 100)))
+        far.mkdir(parents=True)
+        shutil.move(run, far / run.name)
+        (far / run.name / "all_frames" / "t0002.png").unlink()
+        before = sorted((str(p), p.stat().st_mtime_ns) for p in far.rglob("*"))
+        for folder in (far, far / run.name):  # as picked: without the long form
+            got = self.ask("runs.open", folder=str(folder)[4:])
+            self.assertEqual([r["name"] for r in got["runs"]], [run.name], got)
+        loaded = self.ask("runs.load", run=got["runs"][0]["path"])
+        self.assertEqual((len(loaded["rows"]), loaded["missing"]), (4, 1))
+        self.assertTrue(Path(loaded["rows"][0]["frame"]).is_file())
+        self.assertEqual(sorted((str(p), p.stat().st_mtime_ns) for p in far.rglob("*")), before)
+        self.assertTrue(self.ask("runs.save_corrections", run=got["runs"][0]["path"], corrections={"t0001.png": "21.5"})["ok"])
+        self.assertEqual(self.ask("runs.load", run=got["runs"][0]["path"])["rows"][1]["corr"], "21.5")
+        self.assertEqual(self.ask("runs.open", folder=str(self.tmp / "gone"))["error"][:15], "The folder gone")
 
     def test_the_gpu_answer_has_no_emoji(self):
         r = self.ask("gpu.check", config={"outputs_dir": self.out, "models_dir": str(self.tmp)})

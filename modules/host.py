@@ -49,6 +49,14 @@ def _abs(path: str) -> str:
     return path
 
 
+def _run_path(path: str) -> Path:
+    """A run folder in the form Windows takes at any length (its usual limit is 260 characters)."""
+    path = os.path.abspath(_abs(path))
+    if path.startswith("\\\\?\\"):
+        return Path(path)
+    return Path("\\\\?\\UNC" + path[1:] if path.startswith("\\\\") else "\\\\?\\" + path)
+
+
 def _config(values: dict) -> Config:
     cfg = session.config_from_dict(values)
     _abs(cfg.outputs_dir)
@@ -138,18 +146,26 @@ def runs_list(m):
     return {"runs": [{"name": p.name, "path": str(p)} for p in uistate.list_runs(Path(_abs(m["outputs_dir"])))]}
 
 
+def runs_open(m):
+    """The runs in a folder from anywhere: the folder itself, or those inside it."""
+    return {"runs": [{"name": p.name, "path": str(p)} for p in uistate.open_folder(_run_path(m["folder"]))]}
+
+
 def runs_load(m):
-    return {"rows": [{**r, "frame": str(r["frame"])} for r in uistate.run_rows(Path(_abs(m["run"])))]}
+    rows = uistate.run_rows(_run_path(m["run"]))
+    there = {p.name for p in (_run_path(m["run"]) / "all_frames").glob("*")}
+    return {"rows": [{**r, "frame": str(r["frame"])} for r in rows],
+            "missing": sum(r["frame"].name not in there for r in rows)}
 
 
 def runs_save_corrections(m):
-    return {"sheet": str(uistate.save_corrections(Path(_abs(m["run"])), m["corrections"]))}
+    return {"sheet": str(uistate.save_corrections(_run_path(m["run"]), m["corrections"]))}
 
 
 COMMANDS = {"hello": hello, "health": health, "scan.start": scan_start, "scan.cancel": scan_cancel,
             "scan.continue": scan_continue, "scan.save_partial": scan_save_partial,
             "scan.discard_partial": scan_discard_partial, "gpu.check": gpu_check, "models.status": models_status,
-            "models.download": models_download, "models.delete": models_delete, "runs.list": runs_list,
+            "models.download": models_download, "models.delete": models_delete, "runs.list": runs_list, "runs.open": runs_open,
             "runs.load": runs_load, "runs.save_corrections": runs_save_corrections}
 # These take seconds to hours: on their own thread, so the others still answer.
 SLOW = {"health", "gpu.check", "models.download", "models.delete"}

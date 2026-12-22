@@ -240,7 +240,11 @@ public sealed partial class LivePage : UserControl
 
     void FolderClicked(object sender, RoutedEventArgs e) => Open(Directory.Exists(_run) ? _run : null);
 
-    void ReviewClicked(object sender, RoutedEventArgs e) => App.Window.ShowPage("review");
+    async void ReviewClicked(object sender, RoutedEventArgs e)
+    {
+        await App.Window.Review.LeaveFolderAsync(); // this scan's results, not a folder opened earlier
+        App.Window.ShowPage("review");
+    }
 
     void TableOpened(Expander sender, ExpanderExpandingEventArgs e) => RememberTable(true);
 

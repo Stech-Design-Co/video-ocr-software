@@ -17,6 +17,7 @@ public sealed partial class ReviewPage : UserControl
     List<ReviewRow> _rows = [];
     Dictionary<string, string> _saved = [];  // corrections in the sheet, by frame file name
     RunItem? _run;
+    string? _folder;                         // opened with "Open a results folder…"; null shows the output folder
     bool _filling;                           // the page is setting its own controls: not a user's choice
 
     public ReviewPage()
@@ -42,23 +43,27 @@ public sealed partial class ReviewPage : UserControl
         }
     }
 
-    /// <summary>A fresh look at the output folder: the newest run. Unsaved corrections keep their run on screen.</summary>
+    static async Task<List<RunItem>> RunsAsync(string? folder)
+    {
+        var reply = folder is null ? await App.Window.AskAsync("runs.list", new() { ["outputs_dir"] = App.Window.OutputsDir })
+            : await App.Window.AskAsync("runs.open", new() { ["folder"] = folder });
+        return [.. reply["runs"]!.AsArray().Select(r => new RunItem((string)r!["name"]!, (string)r["path"]!))];
+    }
+
+    /// <summary>A fresh look at the output folder: the newest run. Unsaved corrections keep their run on screen, and
+    /// a folder the user opened keeps the run chosen there.</summary>
     public async Task OpenAsync()
     {
+        ShowFolder();
         try
         {
-            var reply = await App.Window.AskAsync("runs.list", new() { ["outputs_dir"] = App.Window.OutputsDir });
-            var runs = reply["runs"]!.AsArray().Select(r => new RunItem((string)r!["name"]!, (string)r["path"]!)).ToList();
+            var runs = await RunsAsync(_folder);
             bool keep = _run is not null && Unsaved;
             if (keep && !runs.Contains(_run!)) runs.Insert(0, _run!);
-            _filling = true;
-            RunPick.ItemsSource = runs;
-            RunPick.SelectedItem = keep ? _run : runs.FirstOrDefault();
-            _filling = false;
-            EmptyBox.Visibility = runs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            Body.Visibility = runs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+            var show = keep || (_folder is not null && _run is not null && runs.Contains(_run)) ? _run : runs.FirstOrDefault();
+            ShowRuns(runs, show);
             if (runs.Count == 0) (_run, _rows, _saved) = (null, [], []);
-            else if (!keep) await LoadAsync(runs[0]);
+            else if (!keep) await LoadAsync(show!);
         }
         catch (EngineException e)
         {
@@ -71,6 +76,58 @@ public sealed partial class ReviewPage : UserControl
         }
     }
 
+    void ShowRuns(List<RunItem> runs, RunItem? chosen)
+    {
+        _filling = true;
+        RunPick.ItemsSource = runs;
+        RunPick.SelectedItem = chosen;
+        _filling = false;
+        EmptyBox.Visibility = runs.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Body.Visibility = runs.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // --- a folder from anywhere ---
+    void ShowFolder(string? problem = null)
+    {
+        FolderBox.Visibility = _folder is null ? Visibility.Collapsed : Visibility.Visible;
+        FolderText.Text = _folder is null ? "" : $"Showing the folder you opened: {_folder}";
+        FolderProblem.Text = problem ?? "";
+        FolderProblem.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    async void OpenFolderClicked(object sender, RoutedEventArgs e)
+    {
+        if (await App.Window.PickFolderAsync(_folder ?? App.Window.OutputsDir) is not { } folder || !await MayLeaveAsync()) return;
+        var before = _folder;
+        try
+        {
+            var runs = await RunsAsync(folder);
+            _folder = folder;
+            await LoadAsync(runs[0]);
+            ShowFolder();
+            ShowRuns(runs, runs[0]);
+        }
+        catch (EngineException x) // the page stays as it was
+        {
+            _folder = before;
+            ShowFolder(x.Message);
+        }
+    }
+
+    /// <summary>Back to the runs of the output folder. False when unsaved corrections made the user stay.</summary>
+    public async Task<bool> LeaveFolderAsync()
+    {
+        if (_folder is null) return true;
+        if (!await MayLeaveAsync()) return false;
+        (_folder, _run, _rows, _saved) = (null, null, [], []);
+        return true;
+    }
+
+    async void BackToRunsClicked(object sender, RoutedEventArgs e)
+    {
+        if (await LeaveFolderAsync()) await OpenAsync();
+    }
+
     async Task LoadAsync(RunItem run)
     {
         var reply = await App.Window.AskAsync("runs.load", new() { ["run"] = run.Path });
@@ -78,7 +135,8 @@ public sealed partial class ReviewPage : UserControl
         foreach (var row in _rows) ((Reading)row).PropertyChanged += (_, _) => ShowCorrectionCount();
         _saved = Typed();
         _run = run;
-        Message.Text = "";
+        int missing = (int)reply["missing"]!;
+        Message.Text = _folder is null || missing == 0 ? "" : $"{missing} of {_rows.Count} frames are missing from this folder.";
         PreviewText.Text = Hint;
         Preview.Source = null;
         ShowTable();
@@ -168,7 +226,7 @@ public sealed partial class ReviewPage : UserControl
         catch (Exception x) when (x is IOException or UnauthorizedAccessException or System.Runtime.InteropServices.COMException)
         {
             Preview.Source = null;
-            PreviewText.Text = $"{row.TimeLabel}: the frame can't be opened ({x.Message})";
+            PreviewText.Text = $"{row.TimeLabel}: the frame can't be opened ({x.Message.Replace(@"\\?\", "")})";
         }
     }
 

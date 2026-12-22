@@ -63,7 +63,7 @@ two spreadsheets cell by cell. If any reading or flag differs, v10 isn't done.
 | # | Choice | Default here | Why |
 |---|---|---|---|
 | D1 | Window toolkit | **WinUI 3**, falling back to **WPF** if piece 1 fails | It gives the native Windows 11 look. Section 6 has the evidence |
-| D2 | Extras beyond v9.5.9 | **The six in section 3.7**, nothing else | Each one fixes lost work or a missing answer |
+| D2 | Extras beyond v9.5.9 | **The seven in section 3.7**, nothing else | Each one fixes lost work or a missing answer |
 | D3 | `time_s` when the rate isn't 1 per second | **Fix it in v9.5.9**, before the reference is frozen | The column is wrong today (section 9.1) |
 | D4 | The Gradio app after v10 ships | **Delete it from `main`**; the `v9.5.9` tag keeps it | Two windows means fixing everything twice |
 
@@ -181,7 +181,7 @@ Under **More options** (folded by default):
 - [x] Run folder `<video>_<YYYYmmdd-HHMMSS>_<model>`, never overwritten
 - [x] `<video>.xlsx`: same 14 columns, red-filled flagged rows, confidence colour scale, frozen header, chart
 - [x] `all_frames/`, `flagged_frames/` (copies), `settings.txt`, `run.log`
-- [ ] `read_cache.jsonl` in the output folder. A v9.5.9 cache must still work in v10, and the reverse
+- [x] `read_cache.jsonl` in the output folder. A v9.5.9 cache must still work in v10, and the reverse
 - [x] Runs made by v9.5.x open in v10's Review page
 
 ### 3.7 Deliberate changes in v10
@@ -195,6 +195,9 @@ These are the only planned differences from v9.5.9.
 4. **Browse starts in the input folder,** and videos open in place instead of being copied.
 5. **Unsafe buttons are off during a scan:** Check GPU, Remove model, and Start (section 9.2 says why).
 6. **The reader and the second opinion can't be the same model.** Today the text says so but nothing stops it.
+7. **Open a results folder…** on Review: shows a run from anywhere, once, without changing Settings. A
+   folder of runs lists them. Opening one only reads it; Save corrections writes to its own spreadsheet.
+   Asked for by Sid on Dec 22. In a commit of its own, so it can be taken out alone.
 
 **Not in 10.0.0:** cropping inside the app, an editable multi-job queue, a time-left estimate, new
 models, a Mac or cluster version, auto-update, an installer.

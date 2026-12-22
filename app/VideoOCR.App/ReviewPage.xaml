@@ -7,7 +7,21 @@
             <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
-        <TextBlock Text="Review results" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+        <StackPanel Spacing="6">
+            <Grid>
+                <TextBlock Text="Review results" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+                <Button x:Name="OpenFolderButton" Content="Open a results folder…" HorizontalAlignment="Right" Click="OpenFolderClicked" />
+            </Grid>
+            <Grid x:Name="FolderBox" ColumnSpacing="12" Visibility="Collapsed">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBlock x:Name="FolderText" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <Button x:Name="BackToRunsButton" Grid.Column="1" Content="Back to my output folder" Click="BackToRunsClicked" />
+            </Grid>
+            <TextBlock x:Name="FolderProblem" Foreground="{ThemeResource StopBrush}" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
+        </StackPanel>
 
         <StackPanel x:Name="EmptyBox" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="16" Visibility="Collapsed">
             <TextBlock Text="Nothing to see here!" FontSize="20" HorizontalAlignment="Center" />
