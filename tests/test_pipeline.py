@@ -260,6 +260,17 @@ class PipelineTests(unittest.TestCase):
             dying.system_prompt = "other"
             self.run_video(dying)
 
+    def test_unusual_video_names(self):
+        for name in ("clip [1]", "50 \u00b0C \u03b4", "a#b%c"):
+            with self.subTest(name=ascii(name)):
+                self.video = (self.tmp / f"{name}.mp4").resolve()
+                make_video(self.tmp / "plain.mp4")
+                (self.tmp / "plain.mp4").replace(self.video)
+                e = Fake()
+                e.read = lambda p, e=e: ReadResult(str(len(Path(p).read_bytes())), None, 0.9, e.engine_name, [])
+                out = self.run_video(e)
+                self.assertEqual((out.name, load_workbook(out).active.max_row), (f"{name}.xlsx", 5))
+
     def test_run_log_written(self):
         out = self.run_video()
         log = (out.parent / "run.log").read_text(encoding="utf-8")

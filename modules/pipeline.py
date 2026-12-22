@@ -314,7 +314,7 @@ def sample_frames(
                 filtered = cv2.resize(filtered, (round(w * k), round(h * k)), interpolation=cv2.INTER_AREA)
             t = round(n * step, 3)
             frame_path = frames_dir / f"t{n:04d}.png"  # the sample's number, not its time
-            cv2.imwrite(str(frame_path), filtered)
+            frame_path.write_bytes(cv2.imencode(".png", filtered)[1])  # imwrite fails on a path with ° or é
             frames.append(SampledFrame(second=int(t) if t == int(t) else t, frame_path=frame_path))
             n += 1
             if on_frame is not None:
@@ -501,7 +501,7 @@ def write_excel(
     """
     wb = Workbook()
     ws = wb.active
-    ws.title = video_name[:31]  # Excel sheet-name length limit
+    ws.title = re.sub(r"[\[\]]", "_", video_name)[:31]  # Excel: no brackets, 31 characters at most
     ws.append(EXCEL_HEADERS)
     for c in ws[1]:
         c.font, c.fill = Font(bold=True), _HEAD_FILL
