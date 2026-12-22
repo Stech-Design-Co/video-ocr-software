@@ -1,7 +1,6 @@
 using System.Text.Json.Nodes;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
-using Microsoft.Windows.Storage.Pickers;
 using VideoOCR.Core;
 
 namespace VideoOCR;
@@ -95,11 +94,8 @@ public sealed partial class SettingsPage : UserControl
     async void BrowseClicked(object sender, RoutedEventArgs e)
     {
         var box = (TextBox)FindName((string)((FrameworkElement)sender).Tag);
-        var picker = new FolderPicker(Main.AppWindow.Id);
-        var now = AppSettings.FullPath(MainWindow.AppFolder, AppSettings.CleanFolder(box.Text));
-        if (Directory.Exists(now)) picker.SuggestedStartFolder = now;
-        if (await picker.PickSingleFolderAsync() is not { } chosen) return;
-        box.Text = chosen.Path;
+        if (await Main.PickFolderAsync(AppSettings.FullPath(MainWindow.AppFolder, AppSettings.CleanFolder(box.Text))) is not { } chosen) return;
+        box.Text = chosen;
         await SaveFoldersAsync();
     }
 

@@ -86,12 +86,12 @@ in the code once 9.5.9 is tagged.
 - [x] Sidebar pages: **Scan a video**, **Live progress**, **Review results**; the current one is highlighted
 - [x] Sidebar foot, in order: GPU name (or "GPU: none found"), health line, "Reader: … / Judge: …",
       version, **Settings** button
-- [ ] Health line shows "Ready" or red tags. The possible problems are: server found no GPU, server
+- [x] Health line shows "Ready" or red tags. The possible problems are: server found no GPU, server
       can't start, model X is not downloaded
 - [x] GPU name and health fill in after the window shows, with "checking…" until then **(9.5.9)**
-- [ ] Health re-runs when folders are saved, models change, or the reader or judge choice changes
-- [ ] The Reader/Judge line follows the chosen models, or the remote ids when remote is on
-- [ ] A startup failure shows a message box that points to the log
+- [x] Health re-runs when folders are saved, models change, or the reader or judge choice changes
+- [x] The Reader/Judge line follows the chosen models, or the remote ids when remote is on
+- [x] A startup failure shows a message box that points to the log
 - [ ] Palette from `design/v10-native-ui.md`: blue for actions, yellow for flags, red for cancel, remove and missing
 
 ### 3.2 Scan a video
@@ -125,57 +125,57 @@ Under **More options** (folded by default):
 | Instruction sent to the models | 3-line text | `SYSTEM_PROMPT` | `system_prompt` |
 
 - [x] All help texts carried over, including the frame-size descriptions with their measured numbers
-- [ ] Dropped and picked videos are merged in order, each one once
-- [ ] The input list also refreshes when the page opens
+- [x] Dropped and picked videos are merged in order, each one once
+- [x] The input list also refreshes when the page opens
 - [x] **Start scan** jumps to Live progress and is disabled while a scan runs
 - [x] Starting with no video says "No video selected. Go to Scan a video and add one."
-- [ ] Scan choices are **not** remembered between launches (only the five settings in 3.5 are)
+- [x] Scan choices are **not** remembered between launches (only the five settings in 3.5 are)
 
 ### 3.3 Live progress
 - [x] Status line: `<video> (i of n) · <stage> x of y · <elapsed>`. Stages: Starting, Sampling,
       Reading, Judging, Validating
 - [x] Progress bar, plus three counts: Read, Flagged (yellow), Lowest confidence
 - [x] Before any scan: "Nothing running. Start a scan first."
-- [ ] Readings table with columns `t`, `Reading`, `Conf`, `Flags`. It folds, and the fold is remembered
+- [x] Readings table with columns `t`, `Reading`, `Conf`, `Flags`. It folds, and the fold is remembered
 - [x] Run log, one line per timing entry
-- [ ] **Cancel** becomes "Cancelling…" and stops at the next frame. Videos still waiting are dropped
-- [ ] After a cancel: **Save partial results** writes `<run>_PARTIAL.xlsx`, and **Discard partial** writes nothing
+- [x] **Cancel** becomes "Cancelling…" and stops at the next frame. Videos still waiting are dropped
+- [x] After a cancel: **Save partial results** writes `<run>_PARTIAL.xlsx`, and **Discard partial** writes nothing
 - [x] Manual model swap (remote only): the scan pauses, and **Continue (second-opinion model loaded)** resumes it
 - [x] Errors show as `ERROR - <type>: <message>`, and the scan stops there
 - [ ] **Open spreadsheet**, **Open run folder** and **Review results** buttons; the first two say so when there's nothing to open yet
 - [x] When a scan ends, the model server stops and video memory is freed
 
 ### 3.4 Review results
-- [ ] Opens on the newest run in the output folder, and looks again each time the page opens
+- [x] Opens on the newest run in the output folder, and looks again each time the page opens
 - [x] With no runs: "Nothing to see here!" and a **Scan a video** button
-- [ ] Run list, newest first. A full spreadsheet is preferred over a PARTIAL one
-- [ ] **Refresh runs**, **Flagged only** (on by default), **Sort by** and **Reverse**
+- [x] Run list, newest first. A full spreadsheet is preferred over a PARTIAL one
+- [x] **Refresh runs**, **Flagged only** (on by default), **Sort by** and **Reverse**
 - [x] Sort rules, with ties in time order: `t`; reading as a number, unreadable last; confidence, `N/A`
       last; flags, most first; corrected rows first
 - [ ] Columns: `t` (mm:ss), Frame (110 px thumbnail, or a red "missing" tag), Model reading, Conf
       (3 decimals or `N/A`), Flags (yellow tags), Correction
 - [x] Model reading and Correction in large bold type (26 px)
-- [ ] The reading shows as the model wrote it (`24.0`, not `24`). Reuse `uistate._reading`
-- [ ] "x of y readings" and "n corrections (model readings are kept as read)"
-- [ ] Clicking a frame enlarges it at the side with its time and reading, and it stays in view while scrolling
+- [x] The reading shows as the model wrote it (`24.0`, not `24`). Reuse `uistate._reading`
+- [x] "x of y readings" and "n corrections (model readings are kept as read)"
+- [x] Clicking a frame enlarges it at the side with its time and reading, and it stays in view while scrolling
 - [ ] Typing on a Correction replaces what's there, **and the first key is kept**; double-click edits it
-- [ ] Corrections on rows hidden by the filter are kept
+- [x] Corrections on rows hidden by the filter are kept
 - [x] **Save corrections** writes only the `correction` column. Clearing a box clears its cell
-- [ ] A failed save says to close the spreadsheet if it's open in Excel
+- [x] A failed save says to close the spreadsheet if it's open in Excel
 
 ### 3.5 Settings
 - [ ] Input, output and model folders. Each has a text box and **Browse…**, and saves by itself
 - [x] Pasted paths are cleaned: quotes and spaces removed, `~` and `%VARIABLES%` expanded
-- [ ] Says so when the input or model folder doesn't exist
-- [ ] Models table (model, state, GB) with **Download**, **Remove** (asks first) and **Refresh**
-- [ ] An interrupted download resumes when run again
-- [ ] **Use a remote server instead of the models on this computer** (`backend`). When on, it shows Base URL, Reader model id,
+- [x] Says so when the input or model folder doesn't exist
+- [x] Models table (model, state, GB) with **Download**, **Remove** (asks first) and **Refresh**
+- [x] An interrupted download resumes when run again
+- [x] **Use a remote server instead of the models on this computer** (`backend`). When on, it shows Base URL, Reader model id,
       Second-opinion model id, API key (hidden) and Second-opinion model swap (auto / manual)
 - [x] Theme: Dark (default) or Light, applied at once and at the next start
 - [ ] **Check GPU** with its green, yellow or warning answer
-- [ ] **Back to Scan a video**
+- [x] **Back to Scan a video**
 - [x] `ui_settings.json` beside the app keeps the same five keys: `input_dir`, `outputs_dir`, `models_dir`, `theme`, `live_open`
-- [ ] The API key is never written to disk, a log or a command line. (Today it isn't saved or logged)
+- [x] The API key is never written to disk, a log or a command line. (Today it isn't saved or logged)
 
 ### 3.6 Files on disk (must not change)
 - [x] Run folder `<video>_<YYYYmmdd-HHMMSS>_<model>`, never overwritten

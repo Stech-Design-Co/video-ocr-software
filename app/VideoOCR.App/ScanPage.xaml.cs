@@ -18,7 +18,6 @@ public sealed record VideoFile(string Name, string Path);
 
 public sealed partial class ScanPage : UserControl
 {
-    public static readonly string[] VideoTypes = [".mp4", ".mov", ".avi", ".mkv"];
     public static readonly string[] Models = ["qwen3.5-9b", "qwen3-vl-8b", "glm-4.6v-flash"];
     static readonly Choice[] FrameSizes =
     [
@@ -97,22 +96,20 @@ public sealed partial class ScanPage : UserControl
     }
 
     // --- videos ---
-    static bool IsVideo(string path) => VideoTypes.Contains(Path.GetExtension(path), StringComparer.OrdinalIgnoreCase);
-
-    /// <summary>Reads the input folder again; picks that still exist stay picked.</summary>
+    /// <summary>Reads the input folder again; picks that still exist stay picked, in the order they were picked.</summary>
     public void RefreshVideos()
     {
-        var keep = Picked.SelectedItems.Cast<VideoFile>().ToHashSet();
+        var keep = Picked.SelectedItems.Cast<VideoFile>().ToList();
         List<VideoFile> files = [];
         try
         {
             if (Directory.Exists(App.Window?.InputDir ?? ""))
-                files = [.. Directory.EnumerateFiles(App.Window!.InputDir).Where(IsVideo).Order(StringComparer.OrdinalIgnoreCase)
+                files = [.. Directory.EnumerateFiles(App.Window!.InputDir).Where(VideoList.IsVideo).Order(StringComparer.OrdinalIgnoreCase)
                             .Select(p => new VideoFile(Path.GetFileName(p), p))];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
         Picked.ItemsSource = files;
-        foreach (var f in files.Where(keep.Contains)) Picked.SelectedItems.Add(f);
+        foreach (var f in keep.Where(files.Contains)) Picked.SelectedItems.Add(f);
         Picked.Visibility = files.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
     }
 
@@ -120,7 +117,9 @@ public sealed partial class ScanPage : UserControl
 
     void AddVideos(IEnumerable<string> paths)
     {
-        foreach (var p in paths.Where(p => IsVideo(p) && !_dropped.Contains(p, StringComparer.OrdinalIgnoreCase))) _dropped.Add(p);
+        var refused = VideoList.Add(_dropped, paths);
+        Say(refused.Count == 0 ? null : $"Not added: {string.Join(", ", refused.Select(Path.GetFileName))}. "
+            + $"Only {string.Join(", ", VideoList.Types)} files on this computer can be scanned.");
     }
 
     void DropOver(object sender, DragEventArgs e)
@@ -131,7 +130,7 @@ public sealed partial class ScanPage : UserControl
     async void Dropped(object sender, DragEventArgs e)
     {
         if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
-        AddVideos((await e.DataView.GetStorageItemsAsync()).Select(i => i.Path));
+        AddVideos((await e.DataView.GetStorageItemsAsync()).Select(i => i.Path == "" ? i.Name : i.Path));
     }
 
     void DropRemoved(object sender, RoutedEventArgs e) => _dropped.Remove((string)((FrameworkElement)sender).Tag);
@@ -139,7 +138,7 @@ public sealed partial class ScanPage : UserControl
     async void BrowseClicked(object sender, RoutedEventArgs e)
     {
         var picker = new FileOpenPicker(App.Window.AppWindow.Id);
-        foreach (var t in VideoTypes) picker.FileTypeFilter.Add(t);
+        foreach (var t in VideoList.Types) picker.FileTypeFilter.Add(t);
         if (Directory.Exists(App.Window.InputDir)) picker.SuggestedStartFolder = App.Window.InputDir;
         AddVideos((await picker.PickMultipleFilesAsync()).Select(f => f.Path));
     }
@@ -160,7 +159,7 @@ public sealed partial class ScanPage : UserControl
 
     async void StartClicked(object sender, RoutedEventArgs e)
     {
-        var videos = _dropped.Concat(Picked.SelectedItems.Cast<VideoFile>().Select(f => f.Path)).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var videos = VideoList.Merge(_dropped, Picked.SelectedItems.Cast<VideoFile>().Select(f => f.Path));
         var form = App.Window.CurrentForm();
         Say(form.Problem());
         if (form.Problem() is not null) return;

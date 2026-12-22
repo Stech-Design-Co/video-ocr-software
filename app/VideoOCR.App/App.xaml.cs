@@ -12,9 +12,12 @@ public partial class App : Application
 
     public static MainWindow Window { get; private set; } = null!;
 
+    /// <summary>VIDEOOCR_HOME gives a test copy its own settings file, logs and "already running" check.</summary>
+    public static readonly string? Home = Environment.GetEnvironmentVariable("VIDEOOCR_HOME");
+
     /// <summary>%LOCALAPPDATA%\VideoOCR, where v9 keeps its log too.</summary>
     public static readonly string LogFolder =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VideoOCR");
+        Home ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VideoOCR");
 
     public App()
     {
@@ -25,8 +28,9 @@ public partial class App : Application
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
         SynchronizationContext.SetSynchronizationContext(new Guarded(DispatcherQueue.GetForCurrentThread()));
-        _show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\VideoOCR.Show");
-        _only = new Mutex(true, @"Local\VideoOCR.Running", out bool first);
+        var copy = Home?.Replace('\\', '/');
+        _show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\VideoOCR.Show" + copy);
+        _only = new Mutex(true, @"Local\VideoOCR.Running" + copy, out bool first);
         if (!first) // already running: bring that window forward instead
         {
             _show.Set();

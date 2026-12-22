@@ -25,6 +25,22 @@ class ConfigTest(unittest.TestCase):
                 session.config_from_dict({bad: 1})
 
 
+class HealthTest(unittest.TestCase):
+    def problems(self, listing="  CUDA0: a GPU\n", start=None, state="installed"):
+        rows = [[m, state, 0] for m in ("qwen3.5-9b", "glm-4.6v-flash")]
+        with mock.patch.object(session.runtime, "pick_backend", return_value=("server", []), side_effect=start), \
+                mock.patch.object(session.subprocess, "run", return_value=mock.Mock(stdout=listing)), \
+                mock.patch.object(session.models, "status", return_value=rows):
+            return session.health("m", "qwen3.5-9b", "glm-4.6v-flash")
+
+    def test_ready_and_each_problem(self):
+        self.assertEqual(self.problems(), [])
+        self.assertEqual(self.problems("Available devices:\n"), ["The model server found no GPU."])
+        self.assertEqual(self.problems(start=RuntimeError("blocked")), ["The model server can't start: blocked"])
+        self.assertEqual(self.problems(state="missing"), [f"{m} is not downloaded (Settings > Models)."
+                                                          for m in ("qwen3.5-9b", "glm-4.6v-flash")])
+
+
 class SessionTest(unittest.TestCase):
     def setUp(self):
         tmp = tempfile.TemporaryDirectory()
@@ -80,6 +96,30 @@ class SessionTest(unittest.TestCase):
         path = self.s.save_partial()
         self.assertTrue(path.name.endswith("_PARTIAL.xlsx") and path.is_file())
         self.assertIsNone(self.s.save_partial())  # once
+
+    def test_a_partial_that_could_not_be_saved_is_kept(self):
+        self.start(lambda e, d: self.s.cancel() if d.get("stage") == "reading" else None)
+        self.finish()
+        with mock.patch.object(pipeline, "write_excel", side_effect=PermissionError("read-only")):
+            with self.assertRaises(PermissionError):
+                self.s.save_partial()
+        self.assertTrue(self.s.save_partial().is_file())
+
+    def test_an_output_folder_that_cannot_be_written_stops_before_the_model_loads(self):
+        (self.tmp / "file").write_text("")
+        self.cfg.outputs_dir = str(self.tmp / "file" / "out")
+        with mock.patch.object(pipeline, "make_engine") as load:
+            self.start()
+            self.assertIn("Can't write to the output folder", self.finish()[-1][1]["message"])
+            load.assert_not_called()
+
+    def test_the_api_key_is_never_written(self):
+        self.cfg.api_key = "sk-secret"
+        self.videos.pop()
+        self.start()
+        self.assertNotIn("sk-secret", str(self.finish()))
+        for p in (self.tmp / "out").rglob("*"):
+            self.assertFalse(p.is_file() and b"sk-secret" in p.read_bytes(), p)
 
     def test_manual_swap_waits_for_resume(self):
         self.cfg.validation.judge_swap_mode = "manual"

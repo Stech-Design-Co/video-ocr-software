@@ -4,6 +4,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "modules"))
 from openpyxl import load_workbook  # noqa: E402
@@ -110,6 +111,30 @@ class CorrectionsTest(unittest.TestCase):
         self.assertEqual(ws.max_column, 15)
         self.assertEqual([ws.cell(r, 15).value for r in (2, 3, 4)], [20.0, None, None])
         self.assertEqual(len(ws._charts), 1)
+
+
+    def test_a_failed_save_leaves_the_sheet_whole_and_says_why(self):
+        uistate.save_corrections(self.run, {"t0001.png": "21.5"})
+        before = self.sheet.read_bytes()
+        with mock.patch("os.replace", side_effect=PermissionError(13, "in use")):  # as when Excel has it open
+            with self.assertRaisesRegex(uistate.RunError, "Close it if it is open in Excel"):
+                uistate.save_corrections(self.run, {})
+        with mock.patch.object(uistate.load_workbook(self.sheet).__class__, "save", side_effect=OSError("disk full")):
+            with self.assertRaises(OSError):
+                uistate.save_corrections(self.run, {})
+        self.sheet.chmod(0o444)
+        with self.assertRaises(uistate.RunError):
+            uistate.save_corrections(self.run, {})
+        self.sheet.chmod(0o666)
+        self.assertEqual(self.sheet.read_bytes(), before)
+        self.assertEqual(sorted(p.name for p in self.run.iterdir()), ["all_frames", "clip.xlsx"])
+
+    def test_a_run_that_is_gone_says_so(self):
+        self.sheet.unlink()
+        with self.assertRaisesRegex(uistate.RunError, "spreadsheet is missing"):
+            uistate.save_corrections(self.run, {"t0001.png": "1"})
+        with self.assertRaisesRegex(uistate.RunError, "connect it again"):
+            uistate.run_rows(self.run.parent / "unplugged")
 
 
 class HalfSecondTest(unittest.TestCase):

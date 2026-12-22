@@ -38,11 +38,16 @@
                     <Button x:Name="RefreshButton" Content="&#x21BB; Refresh runs" HorizontalAlignment="Stretch" Click="RefreshClicked" />
                 </StackPanel>
             </Grid>
-            <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="24">
+            <Grid Grid.Row="1" ColumnSpacing="24">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
                 <TextBlock x:Name="CountText" />
-                <TextBlock x:Name="CorrectionCount" />
-                <TextBlock x:Name="Message" AutomationProperties.LiveSetting="Polite" TextTrimming="CharacterEllipsis" />
-            </StackPanel>
+                <TextBlock x:Name="CorrectionCount" Grid.Column="1" />
+                <TextBlock x:Name="Message" Grid.Column="2" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+            </Grid>
             <Grid Grid.Row="2" ColumnSpacing="16">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="3*" MinWidth="640" />

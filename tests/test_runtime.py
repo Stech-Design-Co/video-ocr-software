@@ -50,6 +50,11 @@ class RuntimeTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "exited while loading crash.gguf"):
             self.srv.start(self.tmp / "crash.gguf", self.tmp / "mmproj.gguf", "x")
 
+    def test_a_full_gpu_is_said_plainly(self):
+        (self.tmp / "oom.gguf").write_bytes(b"x")
+        with self.assertRaisesRegex(RuntimeError, "Not enough free video memory to load oom.gguf"):
+            self.srv.start(self.tmp / "oom.gguf", self.tmp / "mmproj.gguf", "x")
+
     def test_missing_model_file(self):
         with self.assertRaises(FileNotFoundError):
             self.srv.start(self.tmp / "nope.gguf", self.tmp / "mmproj.gguf", "x")

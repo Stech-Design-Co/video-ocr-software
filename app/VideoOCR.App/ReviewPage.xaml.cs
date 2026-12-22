@@ -146,7 +146,7 @@ public sealed partial class ReviewPage : UserControl
         }
         catch (EngineException e)
         {
-            Message.Text = $"Could not save: {e.Message}. Close the spreadsheet if it is open in Excel.";
+            Message.Text = $"Could not save: {e.Message}";
             return false;
         }
     }

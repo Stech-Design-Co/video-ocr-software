@@ -141,8 +141,9 @@ class Session:
 
     def save_partial(self) -> Path | None:
         """Write the cancelled run's PARTIAL spreadsheet; None if there is nothing to save."""
-        partial, self.partial = self.partial, None
-        return pipeline.finalize_partial(partial) if partial else None
+        path = pipeline.finalize_partial(self.partial) if self.partial else None
+        self.partial = None  # only now: a save that failed can be tried again
+        return path
 
     def check_gpu(self, cfg: Config) -> str:
         self._claim()

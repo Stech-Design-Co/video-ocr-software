@@ -159,6 +159,8 @@ def _answer(m: dict) -> None:
         send({"id": m.get("id"), "ok": True, **COMMANDS[m["cmd"]](m)})
     except session.Busy as e:
         send({"id": m.get("id"), "ok": False, "busy": True, "error": str(e)})
+    except uistate.RunError as e:
+        send({"id": m.get("id"), "ok": False, "error": str(e)})
     except Exception as e:  # every command gets an answer; the app shows the text
         send({"id": m.get("id"), "ok": False, "error": f"{type(e).__name__}: {e}"})
 

@@ -58,7 +58,7 @@ def make_engine(cfg: Config, role: str) -> ChatEngine:
         weights, mmproj = model_files(cfg.models_dir, name)
         if not (weights.is_file() and mmproj.is_file()):
             raise FileNotFoundError(f"Model {name} is not in {weights.parent.parent}; "
-                                    "download it under Models > Model manager.")
+                                    "download it under Settings > Models.")
         if _SERVER is None:
             _SERVER = LlamaServer(_outputs_root(cfg) / "_logs")
         url = _SERVER.start(weights, mmproj, name)
@@ -74,6 +74,17 @@ def _outputs_root(cfg: Config) -> Path:
     """Resolve the configured output root against the project root."""
     root = Path(cfg.outputs_dir)
     return root if root.is_absolute() else _ROOT / root
+
+
+def _check_writable(root: Path) -> None:
+    """Fail before a model loads, not after, when results can't be saved."""
+    try:
+        root.mkdir(parents=True, exist_ok=True)
+        probe = root / ".write-test"  # not tempfile: on Windows it retries for ages in a folder it may not write to
+        probe.touch()
+        probe.unlink()
+    except OSError as e:
+        raise RuntimeError(f"Can't write to the output folder {root}. Choose another one under Settings. ({e})") from e
 
 
 def _fmt_hms(seconds: float) -> str:
@@ -769,6 +780,7 @@ def process_video(
     re-running a killed video re-reads only the missing frames.
     """
     video_path = Path(video_path)
+    _check_writable(_outputs_root(cfg))
     if engine is None:
         engine = make_engine(cfg, "reader")
     # verify_model_available is ChatEngine-specific (not part of the Engine

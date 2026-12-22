@@ -90,6 +90,24 @@ public class CoreTests
     }
 
     [TestMethod]
+    public void DroppedFiles()
+    {
+        var folder = Directory.CreateDirectory(Path.Combine(Fixture.NewFolder(), "with spaces é° [1]")).FullName;
+        string Make(string name) { var p = Path.Combine(folder, name); File.WriteAllText(p, ""); return p; }
+        string one = Make("one.mp4"), two = Make("TWO é°.MOV"), three = Make("[3] a b.mkv"), four = Make("4.avi"), text = Make("notes.txt");
+        var tricky = Directory.CreateDirectory(Path.Combine(folder, "a folder.mp4")).FullName;
+        List<string> list = [];
+        Assert.IsEmpty(VideoList.Add(list, [one]));
+        Assert.IsEmpty(VideoList.Add(list, [two, three, four]), "several at once");
+        Assert.IsEmpty(VideoList.Add(list, [one, two.ToUpperInvariant()]), "again: once is enough, and nothing to complain about");
+        CollectionAssert.AreEqual(new[] { one, two, three, four }, list);
+        CollectionAssert.AreEqual(new[] { text, folder, tricky, "in a zip.mp4", Path.Combine(folder, "gone.mp4") },
+            VideoList.Add(list, [text, folder, tricky, "in a zip.mp4", Path.Combine(folder, "gone.mp4")]));
+        Assert.HasCount(4, list);
+        CollectionAssert.AreEqual(new[] { one, two, three, four, text }, VideoList.Merge(list, [two.ToLowerInvariant(), text]), "dropped, then picked, each once");
+    }
+
+    [TestMethod]
     public void FoldersAreCleaned()
     {
         Assert.AreEqual(@"D:\Lab\Videos", AppSettings.CleanFolder("  \"D:\\Lab\\Videos\" "));

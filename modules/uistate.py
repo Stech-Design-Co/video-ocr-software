@@ -17,6 +17,11 @@ from config import Config
 from pipeline import _HEAD_FILL, _add_chart
 from runtime import APP_ROOT
 
+
+class RunError(Exception):
+    """A run that can't be opened or saved; the text is a full sentence for the user."""
+
+
 SETTINGS_FILE = APP_ROOT / "ui_settings.json"
 DEFAULTS = {"input_dir": "", "outputs_dir": Config().outputs_dir, "models_dir": Config().models_dir,
             "theme": "dark", "live_open": True}
@@ -56,6 +61,16 @@ def list_runs(root: Path) -> list[Path]:
     return sorted(runs, key=lambda d: sheet_of(d).stat().st_mtime, reverse=True)
 
 
+def _sheet(run: Path) -> Path:
+    """The run's spreadsheet, or a RunError that says what is wrong."""
+    if not Path(run).is_dir():
+        raise RunError(f"The folder {Path(run).name} is not there any more. If it is on a removable or network drive, "
+                       "connect it again.")
+    if (sheet := sheet_of(run)) is None:
+        raise RunError(f"The spreadsheet is missing from {Path(run).name}.")
+    return sheet
+
+
 def _text(v) -> str:
     return "" if v is None else f"{v:g}" if isinstance(v, float) else str(v)
 
@@ -71,7 +86,7 @@ def _reading(raw: str, parsed) -> str:
 
 def run_rows(run: Path) -> list[dict]:
     """One dict per reading: t, frame (path), read, conf (float or None), flags, corr."""
-    wb = load_workbook(sheet_of(run), read_only=True, data_only=True)
+    wb = load_workbook(_sheet(run), read_only=True, data_only=True)
     try:
         rows = list(wb.active.iter_rows(values_only=True))
     finally:
@@ -106,10 +121,28 @@ def _cell_value(text: str):
 def save_corrections(run: Path, corrections: dict[str, str]) -> Path:
     """Write `corrections` (frame file name -> typed value) into the run sheet's own `correction` column.
 
-    A cleared box clears its cell. Every other column is left as it is.
+    A cleared box clears its cell. Every other column is left as it is. The new file is written beside the old
+    one and then takes its place, so a save that is cut short leaves the old one whole.
     """
-    path = sheet_of(run)
-    wb = load_workbook(path)
+    path = _sheet(run)
+    part = path.with_name(path.name + ".part")
+    try:
+        wb = load_workbook(path)
+        _put_corrections(wb, corrections)
+        wb.save(part)
+        os.replace(part, path)
+    except PermissionError as e:
+        raise RunError(f"{path.name} can't be written. Close it if it is open in Excel. If it is not, the file or its "
+                       "folder is read-only.") from e
+    finally:
+        try:
+            part.unlink(missing_ok=True)
+        except OSError:  # the drive has gone
+            pass
+    return path
+
+
+def _put_corrections(wb, corrections: dict[str, str]) -> None:
     ws = wb.active
     head = [c.value for c in ws[1]]
     if "correction" in head:
@@ -124,5 +157,3 @@ def save_corrections(run: Path, corrections: dict[str, str]) -> Path:
         ws.cell(row, col).value = _cell_value(text) if text else None
     if ws.max_row > 1 and not ws._charts:  # openpyxl may not carry the chart over a reload
         _add_chart(ws)
-    wb.save(path)
-    return path

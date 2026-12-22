@@ -1,5 +1,5 @@
 """Stands in for llama-server in tests: serves /health and /v1/models on --port.
-A model file whose name contains "crash" makes it exit at once."""
+A model file whose name contains "crash" makes it exit at once; "oom" too, after saying what a full GPU says."""
 import json
 import sys
 import time
@@ -9,6 +9,8 @@ args = sys.argv[1:]
 opt = lambda k: args[args.index(k) + 1]
 if "crash" in opt("-m"):
     sys.exit(3)
+if "oom" in opt("-m"):
+    sys.exit("ggml_backend_cuda_buffer_type_alloc_buffer: allocating 7000.00 MiB on device 0: cuda_malloc: out of memory")
 time.sleep(0.5)  # a load delay, so readiness has to be waited for
 
 

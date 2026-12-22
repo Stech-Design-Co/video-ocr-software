@@ -8,16 +8,17 @@ namespace VideoOCR.Tests;
 
 /// <summary>The real window on the fake engine, driven through UI Automation: works on a locked screen too.</summary>
 [TestClass]
-public class WindowTests
+public partial class WindowTests
 {
     static readonly string AppFolder = Environment.GetEnvironmentVariable("VIDEOOCR_APP")
         ?? Path.Combine(Fixture.Repo, "app", "VideoOCR.App", "bin", "Release", "net10.0-windows10.0.19041.0", "win-x64");
-    static readonly string EngineLog = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VideoOCR", "engine.log");
-    static string SettingsFile => Path.Combine(AppFolder, "ui_settings.json");
+    string EngineLog => Path.Combine(_tmp, "engine.log");
+    string SettingsFile => Path.Combine(_tmp, "ui_settings.json");
 
     string _tmp = "";
     Process _app = null!;
     AutomationElement _window = null!;
+    string _downloadStep = "0.1";
 
     // --- driving the window ---
     void Launch(AppSettings? saved = null)
@@ -34,7 +35,8 @@ public class WindowTests
 
     Process StartProcess() => Process.Start(new ProcessStartInfo(Path.Combine(AppFolder, "VideoOCR.exe"))
     {
-        UseShellExecute = false, Environment = { ["VIDEOOCR_ENGINE"] = $"{Fixture.Python}|{Fixture.FakeHost}" },
+        UseShellExecute = false,
+        Environment = { ["VIDEOOCR_ENGINE"] = $"{Fixture.Python}|{Fixture.FakeHost}", ["VIDEOOCR_HOME"] = _tmp, ["FAKE_DOWNLOAD_STEP"] = _downloadStep },
     })!;
 
     void Start()
@@ -50,7 +52,6 @@ public class WindowTests
     {
         if (_app is { HasExited: false }) _app.Kill();
         _app?.Dispose();
-        File.Delete(SettingsFile);
     }
 
     static T Wait<T>(string what, Func<T?> look, int seconds = 15) where T : class
@@ -104,7 +105,7 @@ public class WindowTests
         new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem))), SelectionItemPattern.Pattern).Select();
 
     /// <summary>The last command of this name the window sent; the fake engine writes them to its log.</summary>
-    static JsonObject? Sent(string command)
+    JsonObject? Sent(string command)
     {
         using var f = new StreamReader(new FileStream(EngineLog, FileMode.Open, FileAccess.Read, FileShare.ReadWrite));
         return f.ReadToEnd().Split('\n').Where(l => l.StartsWith("COMMAND {")).Select(l => JsonNode.Parse(l[8..])!.AsObject())
@@ -341,7 +342,7 @@ public class WindowTests
         Assert.IsTrue(Enabled("StartButton"));
     }
 
-    [TestMethod]
+    [TestMethod, DoNotParallelize] // it moves the keyboard focus
     public void SettingsAreSavedAndUsed()
     {
         Launch();

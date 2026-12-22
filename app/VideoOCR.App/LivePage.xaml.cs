@@ -205,10 +205,14 @@ public sealed partial class LivePage : UserControl
 
     async void SaveClicked(object sender, RoutedEventArgs e)
     {
-        Show(DiscardButton, false);
-        Show(SaveButton, false);
+        SaveButton.IsEnabled = DiscardButton.IsEnabled = false;
         if (await TryAsync("scan.save_partial") is { } r)
+        {
             Note.Text = (string?)r["sheet"] is { } sheet ? $"Saved PARTIAL results: {sheet}" : "Nothing to save.";
+            Show(DiscardButton, false);
+            Show(SaveButton, false);
+        }
+        SaveButton.IsEnabled = DiscardButton.IsEnabled = true; // a save that failed can be tried again
     }
 
     async Task<JsonObject?> TryAsync(string command)

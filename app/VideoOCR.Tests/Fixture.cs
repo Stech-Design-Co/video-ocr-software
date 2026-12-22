@@ -1,7 +1,7 @@
 using System.Diagnostics;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 
-[assembly: DoNotParallelize] // one window at a time
+[assembly: Parallelize(Workers = 6, Scope = ExecutionScope.MethodLevel)] // each window has a home folder of its own
 
 namespace VideoOCR.Tests;
 
@@ -30,12 +30,26 @@ static class Fixture
 
     public static string NewFolder() => Directory.CreateTempSubdirectory("videoocr-").FullName;
 
+    /// <summary>A finished run (tests/fixtures/make_run.py), last changed `age` seconds ago.</summary>
+    public static string MakeRun(string root, string name, int age = 0, bool partial = false)
+    {
+        Run(Python, Path.Combine(Repo, "tests", "fixtures", "make_run.py"), root, name, age.ToString(), partial ? "partial" : "full");
+        return Path.Combine(root, name);
+    }
+
     /// <summary>A 5 fps video of plain grey seconds; the fake models read the brightness.</summary>
-    public static string Video(string folder, string name = "clip.mp4", int seconds = 4)
+    public static string Video(string folder, string name = "clip.mp4")
     {
         var path = Path.Combine(folder, name);
-        Run(Python, "-c", "import sys; sys.path[:0] = sys.argv[1:3]; from pathlib import Path; from test_pipeline import make_video; make_video(Path(sys.argv[3]), seconds=int(sys.argv[4]))",
-            Path.Combine(Repo, "modules"), Path.Combine(Repo, "tests"), path, seconds.ToString());
+        File.Copy(Clip.Value, path);
         return path;
     }
+
+    static readonly Lazy<string> Clip = new(() => // made once: every test wants the same one
+    {
+        var path = Path.Combine(NewFolder(), "clip.mp4");
+        Run(Python, "-c", "import sys; sys.path[:0] = sys.argv[1:3]; from pathlib import Path; from test_pipeline import make_video; make_video(Path(sys.argv[3]))",
+            Path.Combine(Repo, "modules"), Path.Combine(Repo, "tests"), path);
+        return path;
+    });
 }

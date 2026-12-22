@@ -127,6 +127,9 @@ class LlamaServer:
         while time.monotonic() < deadline:
             if self.proc.poll() is not None:
                 self.proc = None
+                if re.search(r"out of memory|(failed|unable) to allocate", log_path.read_text("utf-8", "replace"), re.I):
+                    raise RuntimeError(f"Not enough free video memory to load {Path(model).name}. Close other programs "
+                                       f"that use the GPU, then scan again. Details: {log_path}")
                 raise RuntimeError(f"llama-server exited while loading {Path(model).name}; see {log_path}")
             try:
                 with urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=5) as r:

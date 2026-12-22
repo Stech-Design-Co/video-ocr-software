@@ -1,5 +1,6 @@
 """host.py with fake models, for tests: no GPU, no network. A prompt of "slow=N" makes each read take N s.
 Every command it gets is copied to stderr, so the app's engine.log shows what the window sent."""
+import os
 import subprocess
 import sys
 import time
@@ -38,7 +39,7 @@ pipeline._nvidia_smi_query = lambda: None
 def download(folder, name, progress):
     for done in range(0, 11):
         progress(done * 1e9, 10e9)
-        time.sleep(0.1)
+        time.sleep(float(os.environ.get("FAKE_DOWNLOAD_STEP", 0.1)))
 
 
 def heard(lines):

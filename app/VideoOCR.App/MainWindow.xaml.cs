@@ -3,6 +3,7 @@ using System.Text.Json.Nodes;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.Windows.Storage.Pickers;
 using VideoOCR.Core;
 
 namespace VideoOCR;
@@ -10,7 +11,7 @@ namespace VideoOCR;
 public sealed partial class MainWindow : Window
 {
     public static readonly string AppFolder = AppContext.BaseDirectory;
-    static readonly string SettingsFile = Path.Combine(AppFolder, "ui_settings.json");
+    static readonly string SettingsFile = Path.Combine(App.Home ?? AppFolder, "ui_settings.json");
     static readonly string EngineLog = Path.Combine(App.LogFolder, "engine.log");
 
     EngineClient? _engine;
@@ -224,6 +225,14 @@ public sealed partial class MainWindow : Window
         {
             _dialogOpen = false;
         }
+    }
+
+    /// <summary>The Windows folder picker, starting in `start` if it exists. Null when the user cancels.</summary>
+    public async Task<string?> PickFolderAsync(string start)
+    {
+        var picker = new FolderPicker(AppWindow.Id);
+        if (Directory.Exists(start)) picker.SuggestedStartFolder = start;
+        return (await picker.PickSingleFolderAsync())?.Path;
     }
 
     public static void OpenInWindows(string path)
