@@ -134,7 +134,17 @@ do not drive the Windows folder picker reliably: test what the app does with its
   Edge driven over the DevTools protocol (`websockets` already ships with Gradio) works, including
   real key presses (scratch helper `cdp.py` pattern).
 
+## A trimmed mp4 holds more frames than it plays
+
+OpenCV's frame count includes the frames a trim hides: a healthy 40 s clip promised 44 s and would have been called damaged.
+The length in the file's `mvhd` header is the played one. The test videos OpenCV writes are never trimmed, so only a real
+clip showed it: try a new check on real footage before believing it.
+
 ## WinUI 3 window (v10, 2026-12-22)
+- A `ContentPresenter` bound to an empty `Tag` in a template shows the title twice and crashed the app at start; use a
+  `ContentControl`.
+- An open multi-select `ListView` keeps the old picks when its items are replaced and counts them twice. Clear
+  `SelectedItems` first.
 - `picker.SuggestedStartFolder` only counts the first time: after that Windows opens the last-used folder.
   `SuggestedFolder` always opens where it says.
 - A TextBox keeps DoubleTapped to itself, so a handler in XAML never runs. Listen on a parent with

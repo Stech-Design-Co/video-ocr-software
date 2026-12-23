@@ -1,6 +1,7 @@
 # v10 changes from the hands-on review
 
-Agreed 2026-12-22, after the owner tried the packed v10 build. Status: not started. Tick a line only when it is tested.
+Agreed 2026-12-22, after the owner tried the packed v10 build. Status: all 15 built and covered by the automated tests, committed in 11f3924.
+To do: see "Done when". Tick a line only when it is tested by hand on the packed app.
 Applies to the Windows app (`app/`) and the shared engine (`modules/`). The old Gradio page is not changed.
 
 ## Scan a video
@@ -50,3 +51,9 @@ Applies to the Windows app (`app/`) and the shared engine (`modules/`). The old 
 ## Done when
 Python tests, `tools/scorer.py` and the C# tests pass; `compare_runs.py` says a new run matches v9.5.9; one real scan runs
 on the packed app, by itself on the GPU.
+
+## Still open (2026-12-22)
+- Pick frames showed "40 of 44" on a trimmed clip. Fixed in `modules/pipeline.py` (`est_total` uses the played length), test
+  added in `tests/test_pipeline.py`; not run yet, not in the packed app. Run the tests, commit, package again.
+- Real scan on the packed app: compare the new runs with v9.5.9 (`tools/compare_runs.py`), then the owner's own try.
+- At narrow window widths the hint beside the Review table may be clipped: look at it on the packed app.

@@ -50,7 +50,8 @@ must start with the requested id) guard against silent model substitution; calle
 ```python
 process_video(video_path, cfg, engine=None, judge_engine=None,
               on_manual_swap=None, progress=None, on_flagged=None,
-              log=None, cancel=None, run_name=None) -> Path
+              log=None, cancel=None, run_name=None, on_reading=None,
+              on_loading=None, on_warning=None, place="") -> Path
 ```
 
 The single entry point. Stages, in order:
@@ -76,8 +77,15 @@ The single entry point. Stages, in order:
 6. **output** — copy flagged frames into `flagged_frames/` (copied, never moved), write the Excel,
    append timing to `settings.txt`.
 
-Callbacks: `progress(stage, cur, total)`, `log(line)`, `on_flagged(n)`, `on_manual_swap()` for the
-manual model-swap gate. `cancel` is a `threading.Event` checked at frame boundaries; setting it
+Callbacks: `progress(stage, cur, total)`, `log(line)`, `on_flagged(n)`, `on_reading(frame, result)`,
+`on_loading(role, model)` before a local model loads, `on_warning(message)`, `on_manual_swap()` for the
+manual model-swap gate. `log` gets the timeline (`Timeline`: "HH:MM:SS  text"), which also goes to `run.log`; the timing
+lines go to `settings.txt` only, unchanged since v9.5.9 so `compare_runs.py` can compare the versions.
+
+A video that can't be read (not found, won't open, no frame rate, no frames) raises `VideoError`: `session.py` skips it,
+reports `video_failed` and goes on. Any other error ends the queue. A video that gives under 95% of the frames it promises
+(and two windows or more short) is read and warned about; for mp4/mov the promise is what the file plays (`_mp4_seconds`),
+since a trimmed clip holds frames it does not play. `cancel` is a `threading.Event` checked at frame boundaries; setting it
 raises `Cancelled(PartialRun)`, and `finalize_partial(partial)` writes a stamped
 `<name>_PARTIAL.xlsx`. Per-stage wall-clock timing is humanized as `HH:MM:SS.mmm` by `_fmt_hms` —
 **runtime durations only, never the spreadsheet's per-frame timestamps**, which are
@@ -130,7 +138,7 @@ Every flag records **which check produced it**, so a reviewer knows why.
 ```
 Outputs/read_cache.jsonl   shared per-frame read cache
 Outputs/<video>_<time>_<model>[_<run_name>]/
-  run.log           the log lines plus any traceback
+  run.log           the timeline plus any traceback
   all_frames/       t0000.png, t0001.png, ...   exactly what the model read
   flagged_frames/   copies of flagged frames
   <video>.xlsx

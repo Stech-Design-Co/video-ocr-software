@@ -19,12 +19,17 @@ What's next, in order. One heavy job at a time on the laptop (GPU runs alone).
    scoring sharpness on shrunk frames. 768 px stays an option only: one new miss was not flagged there.
    Exact-match accuracy is ~63% at every frame size: the validated reference often sits at a different moment
    than the sampled frame.
+   Decided 2026-12-22: v9.5.9 stays a pre-release.
    v10 base migration, built 2026-12-22 on `night/2026-12-22-v10` (state.md). Checked against v9.5.9 on `night/2026-12-22-v10-checks`. To do: review by hand, then
    pieces 11 and 12 of `plans/v10-plan.md`.
 5. End goal (Sid, 2026-12-20): a fully native app, no Python, Gradio or browser. Language open (C++, C#,
    Rust). Reason: non-native apps load the system for no reason. Scan speed gains nothing from it (the
    model and OpenCV are already native); startup, memory and feel do.
 6. After that: OCR-specific models through the bench; v10 native UI; professor's samples; Mac/ARC delivery.
+
+7. After v10 is approved: remove the Gradio app (`modules/app.py`, `modules/launcher.py`, `VideoOCR.spec`, `tests/test_app.py`,
+   the `gradio` requirement), rewrite `docs/usage.md` and `docs/lineage.md`, shorten these records, merge, delete old branches.
+8. License and third-party notices, on the owner's word.
 
 ## Later
 - IMG_7448 / IMG_7449 score 21% / 48-53%, misses off by 0.1-0.3 on a display that changes every second and
