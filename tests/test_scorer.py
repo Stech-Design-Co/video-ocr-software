@@ -1,3 +1,5 @@
+import contextlib
+import io
 import sys
 import tempfile
 import unittest
@@ -7,9 +9,10 @@ import openpyxl
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "modules"), str(ROOT / "tools")]
-from scorer import load_sheet, score, validated_sheet  # noqa: E402
+from scorer import KINDS, load_sheet, load_truth, main, run_sheet, score, score_run, validated_sheet  # noqa: E402
 from config import Config  # noqa: E402
 from engine import ReadResult  # noqa: E402
+from pipeline import SampledFrame, write_excel  # noqa: E402
 from validation import normalize, validate  # noqa: E402
 
 
@@ -60,6 +63,68 @@ class ScorerTest(unittest.TestCase):
         for n in (6, 7, 10):
             (self.dir / f"x.validated-v{n}.xlsx").touch()
         self.assertEqual(validated_sheet(self.dir).name, "x.validated-v10.xlsx")
+
+
+class ScoreRunTest(unittest.TestCase):
+    """A run with one planted mistake of each kind, written by the app's own Excel code."""
+
+    # second: (what the reader answered, its confidence, the checked value)
+    ROWS = [("24.0", 1.0, 24.0),   # 0 right
+            ("24.1", 0.5, 24.1),   # 1 right but flagged (low confidence)
+            ("24.2", 1.0, 24.3),   # 2 wrong, not flagged, last digit, but no neighbour has it
+            ("24.7", 1.0, 24.4),   # 3 wrong, not flagged, the value one second later
+            ("24.9", 0.5, 24.7),   # 4 wrong but flagged
+            ("", 1.0, 24.8),       # 5 missed, flagged (format_fail)
+            ("24.8", 1.0, None),   # 6 not checked: not counted
+            ("24.0", 1.0, 24.0)]   # 7 right; second 8 is checked but the run has no row for it
+
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp())
+        self.run = self.dir / "clip_20260101-000000_m"
+        cfg = Config()
+        cfg.validation.judge = cfg.validation.temporal_check = False
+        reads = [ReadResult(f'{{"reading": "{raw}"}}', None, conf, "m") for raw, conf, _ in self.ROWS]
+        frames = [SampledFrame(t, Path(f"t{t:04d}.png")) for t in range(len(reads))]
+        write_excel("clip", frames, reads, validate(reads, None, cfg), self.run / "clip.xlsx")
+        self.truth = self.dir / "clip"
+        self.truth.mkdir()
+        _xlsx(self.truth / "clip.validated-v7.xlsx",
+              [["Flag", "Time (s)", "Temp", "Actual"]]
+              + [["OK", t, 99.9, actual] for t, (_, _, actual) in enumerate(self.ROWS)] + [["OK", 8, 99.9, 24.0]])
+
+    def score(self):
+        return score_run(load_sheet(run_sheet(self.run)), load_truth(self.truth))
+
+    def test_each_planted_mistake_is_counted_once(self):
+        s = self.score()
+        self.assertEqual({k: s[k] for k in KINDS}, {
+            "right": 2, "right_flagged": 1, "wrong_flagged": 1, "wrong_unflagged": 2, "missed": 2})
+        self.assertEqual(s["rows"], sum(s[k] for k in KINDS))
+        self.assertEqual((s["last_digit"], s["one_second_off"], s["missed_unflagged"]), (1, 1, 1))
+        self.assertEqual([c[0] for c in s["cases"]], [1, 2, 3, 4, 5, 8])
+
+    def test_a_worse_app_scores_worse(self):
+        before = self.score()
+        sheet = run_sheet(self.run)
+        wb = openpyxl.load_workbook(sheet)
+        wb.active.cell(2, 5).value = 42.0  # second 0, parsed_value
+        wb.save(sheet)
+        after = self.score()
+        self.assertEqual((after["right"], after["wrong_unflagged"]), (before["right"] - 1, before["wrong_unflagged"] + 1))
+
+    def test_truth_csv_accepts_any_value_shown_in_that_second(self):
+        f = self.dir / "clip.csv"
+        f.write_text("time_s,reading\n0,24.0\n1.4,24.1\n3,\n4,-5.0\n5,\n", encoding="utf-8")
+        self.assertEqual(load_truth(f), {0: {24.0}, 1: {24.0, 24.1}, 2: {24.1}, 4: {-5.0}})
+        run = {t: {"read": 24.0, "flagged": False} for t in range(5)}
+        self.assertEqual(score_run(run, load_truth(f))["right"], 2)
+
+    def test_command_line(self):
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            main([str(self.run), str(self.truth), "--list"])
+        self.assertIn("WRONG AND NOT FLAGGED       2", out.getvalue())
+        self.assertIn("read 24.9, should be 24.7", out.getvalue())
 
 
 class ConfidenceCutoffTest(unittest.TestCase):
