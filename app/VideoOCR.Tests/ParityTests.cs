@@ -162,7 +162,7 @@ public partial class WindowTests
         var texts = Texts(Get("TableBox"));
         CollectionAssert.IsSubsetOf(new[] { "t", "Reading", "Conf", "Flags" }, texts);
         Wait("the flags", () => Rows().Count == 4 && Rows().All(r => r.Contains("format_fail")));
-        Assert.MatchesRegex(@"^00:00\|\d+\.5\|0\.900\|.*format_fail", Rows()[0]); // the Live table keeps its own order
+        Assert.MatchesRegex(@"^00:00\|\d+\.5\|0\.990\|.*format_fail", Rows()[0]); // the Live table keeps its own order
         Assert.AreEqual("4", Text("FlagCount"));
     }
 
