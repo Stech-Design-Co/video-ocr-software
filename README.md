@@ -1,38 +1,69 @@
-# On-Device Video OCR Software
+# Video OCR
 
-A pipeline that reads a digital numeric display (a thermometer, a scale, a multimeter, a counter — anything with a digital readout) from video footage using a local vision-language model, validates the readings, and exports one spreadsheet per video. Offline by default: the released version makes no cloud calls and needs no API key or internet connection at run time. An OpenAI-compatible endpoint, with an API key if needed, is optional.
+A Windows app that watches a video of a digital display, reads the number on it, and puts every reading in a spreadsheet. It runs AI models on your own computer, so your videos never have to leave it.
 
-I've used this to get readings from a standard LCD display, like one from a FLIR thermal camera. I haven't tested this with a 7-segment display, so your mileage may vary.
+I made it for a thermometer display in lab videos, but nothing in it is specific to temperature. If it has a digital readout, like a scale, a multimeter or a counter, you can tell the app what the number should look like and try it. I've only used it on standard LCD displays so far, like the one on a FLIR thermal camera. I haven't tested it on a 7-segment display, so your mileage may vary.
 
-## AI Use Acknowledgement
+**[Download the latest version](https://github.com/Stech-Design-Co/video-ocr-software/releases/latest)** · [How to use it](docs/usage.md) · [What changed](docs/changelog.md)
 
-I am not a programmer, I am a mechanical engineering student. I do not know python at this level and this was developed with Claude Code. Even though I designed the structure, vetted the plan files, and stayed involved during development, there may still be glitches that exist simply as a byproduct of AI-based programming. I had specific tasks that I needed to complete in the lab I work in and realized that there is an easier/better way to complete it, which it absolutely did by all means. The READMEs are also mostly AI generated, with my oversight, only because I didn't want to spend time on something that isn't really my professional focus, even though I wanted to share what I had worked on.
+## Why
 
-## Why it exists
+One of my tasks in the lab I work in was to go through videos second by second and type the number on the display into a spreadsheet. It's boring, it's tedious, and it's not even that accurate, because after a few hundred frames you're going to mistype something.
 
-The aforementioned task was to go through videos second-by-second and record the data points in a spreadsheet; absolutely boring, tedious, and somewhat inaccurate. This pipeline automates the reading with a vision-language model, with safeguards and debugging tools that make it easy enough to manually read the frame the data point was derived from. Anything that looks wrong is **flagged for the user to check**, never corrected, smoothed, or dropped. I intentionally made sure to design such tools in, as minimal as they might be. The lab work required both accuracy and privacy, I didn't really care that some of the added steps reduced the speed, even though it was rather marginal.
+I figured there had to be a better way to do it, and there was. But for lab data, a fast answer isn't worth much if you can't trust it, so most of the work went into making it easy to check:
 
+- **Two models read every frame.** The second one is a different model, and if they disagree, that reading gets flagged.
+- **Doubtful readings are flagged, never changed.** The app doesn't correct, smooth or drop anything. An odd number might be a misread, or it might be what actually happened, and that's for you to decide.
+- **Every reading keeps its frame.** You can look at exactly what the model saw next to what it read, and type a correction if it's wrong. Corrections go in their own column, so the original reading is still there.
+- **Confidence is measured.** It comes from the model's own probabilities for each digit, not from asking the AI how sure it is. If it can't be measured, it says `N/A`.
+- **Same frame, same reading.** Run the same video with the same settings on the same computer, and you should get the same numbers.
+
+## What you need
+
+- **Windows 10 or 11.** I've only tested it on 11.
+- **An NVIDIA graphics card with about 10 GB of memory** for the default models. Other cards might work, but I haven't been able to try one.
+- **About 25 GB of free space** if you download all three models. You need at least two of them for the second opinion.
+
+You need the internet to download the app and the models. After that it works offline, unless you choose to connect it to a model server somewhere else.
+
+On my laptop (a 2025 Zephyrus G16 with a 12 GB RTX 5070 Ti), a 40-second video takes a little over a minute and a 97-second one takes about two and a half, reading one frame per second with both models.
+
+## Getting started
+
+1. Download the zip from the [Releases page](https://github.com/Stech-Design-Co/video-ocr-software/releases/latest), unzip it, and keep everything in the `VideoOCR` folder together.
+2. Run `VideoOCR.exe`. Windows might warn you about it the first time, since the app isn't code-signed.
+3. Open **Settings**, choose your folders, and download the models.
+4. Crop the video down to the display before you scan it. The app can't crop videos yet.
+
+The [usage guide](docs/usage.md) covers the rest, including every setting and what's in the spreadsheet.
+
+## Limitations
+
+- **Fast-changing displays:** if the number changes every second, a reading can be off by a fraction of a second from the one you'd have picked by hand, and that won't be flagged.
+- **Blurry or overexposed frames** can lose the decimal point. The ones I've seen were all flagged, but check for them.
+- **It's only been tested on my laptop.** If something doesn't work on yours, please open an issue. I'd greatly appreciate the help.
+
+## AI Use Disclosure
+
+I am a mechanical engineering student, I am not a software developer and I do not have the software development technical know-how to build something like this on my own. I got sick of reading numbers off of videos one second at a time, and decided to take things into my own hands.
+
+While I have decent general and technical knowledge to understand what I'm doing, that doesn't extend to writing code, especially not at the level this app requires. I worked with Claude Code to build this app, working closely to ensure that I can deliver a quality final product that could be of value to people, rather than adding to the growing pile of AI-slop on the internet. Claude also helps write the documentation, including this README.
+
+AI can be a great tool to bring ideas to life, I know I've had many. But using AI doesn't excuse me from putting in care and diligence in whatever I make. Because if something is worth doing at all, then it's worth doing well.
+
+There may still be glitches I haven't caught, and I would greatly appreciate any help in finding them.
 
 ## Versions
 
-Versions are git tags named `v[major].[minor].[patch]`, with an optional `-alpha` or `-beta` suffix for unfinished work. Check one out with `git checkout v9.0.0`, or download it from the Releases page. `main` is the work in progress. Setup and usage for a version are in [`docs/usage.md`](./docs/usage.md) at that tag.
-
-| Version | Status | Notes |
+| Version | Status | What it was |
 |---|---|---|
-| `v10.0.0` | Current | Native Windows app on the v9.5.9 reading engine; see the [changelog](./docs/changelog.md). |
-| `v9.5.9` | Pre-release | Faster scans and fixes; see the [changelog](./docs/changelog.md). |
-| `v9.5.6` | Superseded | Bundled model runner; Qwen3.5-9B reader + GLM-4.6V-Flash second opinion; own app window. |
-| `v9.0.0` | Superseded | Qwen3-VL-4B reader + MiniCPM-V judge, served via LM Studio; Gradio front-end. |
+| `v10.0.0` | Current | A real Windows app, with the same reading engine as v9.5.9 |
+| `v9.5.9` | Pre-release | Faster scans and fixes |
+| `v9.5.6` | Older | Ran its own models, in a browser-style window |
+| `v9.0.0` | Older | The first version that worked start to finish, needed LM Studio |
 
-## Shared design principles
-
-Every version in this repo follows the same non-negotiable rules, regardless of implementation:
-
-- **Never silently alter a reading.** Validation flags readings for human review; it never corrects, smooths, interpolates, averages, or deletes one.
-- **Never fabricate a confidence score.** Confidence is only reported when there's a genuinely independent, trustworthy signal for it (e.g. a second model's agreement) — otherwise it's `N/A`.
-- **Fail fast and loud** on missing dependencies, unreachable models, or malformed input — no silent skips, no partial runs disguised as complete.
-- **Explicit configuration.** Nothing about a reading is inferred from a filename or a hidden default; every setting that affects a run is visible and adjustable.
+There were eight versions before that, and the [version history](docs/lineage.md) has the whole story. `main` is where I'm working, so use a release if you want something that's been tested. The source and usage guide for any version are at its tag.
 
 ## License
 
-Not yet decided — until a license file is added, all rights are reserved by the author.
+No license yet; all rights reserved until one is chosen.
