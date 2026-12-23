@@ -42,8 +42,6 @@ Your settings are kept in `ui_settings.json` beside the app. Error messages go t
 python tools/build_app.py OUT
 ```
 
-The older browser-based page is still in the source (`python modules/launcher.py`) and will be removed.
-
 ## Using it
 
 The sidebar has three pages, plus **Settings** at the bottom. The bottom of the sidebar also says **Ready**, or what is missing (no GPU found, a model not downloaded).
@@ -124,14 +122,13 @@ app/              # the Windows app (C#, WinUI 3) and its tests
 modules/
   host.py         # connects the app to the engine
   session.py      # the running scan: start, cancel, partial results
-  uistate.py      # remembered settings, run listing, saving corrections
+  uistate.py      # run listing, saving corrections
   pipeline.py     # orchestrator: intake, sampling, filtering, reading, output
   engine.py       # model adapter: reads one image, measures confidence
   validation.py   # checks and the second opinion
   runtime.py      # bundled llama-server
   models.py       # model manager: download, remove
   config.py       # explicit settings and defaults
-  launcher.py, app.py  # the older browser-based page
 runtime/          # llama-server builds (CUDA, Vulkan)
 tools/            # build script, scorer and bench (development only)
 tests/            # stdlib unittest

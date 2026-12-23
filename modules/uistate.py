@@ -1,8 +1,7 @@
-"""uistate - what the GUI remembers and reads back: user settings, finished runs, corrections.
+"""uistate - what the app reads back: finished runs and corrections.
 
-No Gradio in here, so it runs under the standard-library tests. Corrections go in their own
-column of the run's spreadsheet; the model's reading columns are never touched (readings are
-evidence: a person corrects, the app never does).
+Corrections go in their own column of the run's spreadsheet; the model's reading columns are never
+touched (readings are evidence: a person corrects, the app never does).
 """
 from __future__ import annotations
 
@@ -14,40 +13,11 @@ from pathlib import Path
 from openpyxl import load_workbook
 from openpyxl.styles import Font
 
-from config import Config
 from pipeline import _HEAD_FILL, _add_chart
-from runtime import APP_ROOT
 
 
 class RunError(Exception):
     """A run that can't be opened or saved; the text is a full sentence for the user."""
-
-
-SETTINGS_FILE = APP_ROOT / "ui_settings.json"
-DEFAULTS = {"input_dir": "", "outputs_dir": Config().outputs_dir, "models_dir": Config().models_dir,
-            "theme": "dark", "live_open": True}
-
-
-def load_settings(path: Path = SETTINGS_FILE) -> dict:
-    """The saved settings over the defaults; a missing or broken file gives the defaults."""
-    try:
-        saved = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        saved = {}
-    if not isinstance(saved, dict):
-        saved = {}
-    return {**DEFAULTS, **{k: v for k, v in saved.items() if k in DEFAULTS}}
-
-
-def save_settings(settings: dict, path: Path = SETTINGS_FILE) -> None:
-    Path(path).write_text(json.dumps({k: settings[k] for k in DEFAULTS if k in settings}, indent=2),
-                          encoding="utf-8")
-
-
-def clean_folder(text: str) -> str:
-    """A folder as typed or pasted: spaces and the quotes of Windows' "Copy as path" dropped,
-    ~ and %VARIABLES% expanded. A full path stays as it is."""
-    return os.path.expanduser(os.path.expandvars(text.strip().strip('"').strip("'").strip()))
 
 
 def sheet_of(run: Path) -> Path | None:

@@ -2,6 +2,5 @@ opencv-python
 numpy
 pillow
 openpyxl
-gradio
 requests
 huggingface_hub

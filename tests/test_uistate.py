@@ -1,4 +1,4 @@
-"""GUI state: settings file, listing runs, corrections written without touching the readings."""
+"""Listing runs, reading them back, corrections written without touching the readings."""
 import os
 import sys
 import tempfile
@@ -26,25 +26,6 @@ def make_run(root: Path, name: str, flagged=(1,), partial=False) -> Path:
             for i in range(3)]
     pipeline.write_excel("clip", frames, results, vals, run / ("clip_PARTIAL.xlsx" if partial else "clip.xlsx"))
     return run
-
-
-class SettingsTest(unittest.TestCase):
-    def setUp(self):
-        self.path = Path(tempfile.mkdtemp()) / "ui_settings.json"
-
-    def test_missing_or_broken_file_gives_defaults(self):
-        self.assertEqual(uistate.load_settings(self.path), uistate.DEFAULTS)
-        self.path.write_text("{not json", encoding="utf-8")
-        self.assertEqual(uistate.load_settings(self.path), uistate.DEFAULTS)
-        self.path.write_text("[1]", encoding="utf-8")
-        self.assertEqual(uistate.load_settings(self.path), uistate.DEFAULTS)
-
-    def test_save_then_load_and_unknown_keys_dropped(self):
-        s = {**uistate.DEFAULTS, "theme": "light", "live_open": False, "input_dir": "D:/videos", "junk": 1}
-        uistate.save_settings(s, self.path)
-        got = uistate.load_settings(self.path)
-        self.assertEqual((got["theme"], got["live_open"], got["input_dir"]), ("light", False, "D:/videos"))
-        self.assertNotIn("junk", got)
 
 
 class RunsTest(unittest.TestCase):
@@ -182,15 +163,6 @@ class HalfSecondTest(unittest.TestCase):
                              [FrameValidation(parsed_value="20.5")] * 3, run / "clip.xlsx")
         uistate.save_corrections(run, {"t0001.png": "21.5"})  # 0.5 s must not land on 0 s as well
         self.assertEqual([(r["t"], r["corr"]) for r in uistate.run_rows(run)], [(0, ""), (0.5, "21.5"), (1, "")])
-
-
-class TestCleanFolder(unittest.TestCase):
-    def test_pasted_paths(self):
-        self.assertEqual(uistate.clean_folder(' "D:\\Lab\\Videos" '), "D:\\Lab\\Videos")  # Copy as path
-        self.assertEqual(uistate.clean_folder("models"), "models")
-        os.environ["VIDEOOCR_T"] = "C:\\X"
-        self.assertEqual(uistate.clean_folder("%VIDEOOCR_T%\\out"), "C:\\X\\out")
-        self.assertFalse(uistate.clean_folder("~").startswith("~"))
 
 
 if __name__ == "__main__":

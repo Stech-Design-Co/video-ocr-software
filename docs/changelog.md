@@ -1,9 +1,14 @@
 # Changelog
 
-What actually changed, newest first. Forward-looking scope lives in `.claude/project/spec.md`; this file is
+What actually changed, newest first. What comes next is in `.claude/project/queue.md`; this file is
 the record of things that are done. One entry per meaningful change, dated.
 
 ---
+
+## 2026-12-22 — After v10.0.0: the old browser page removed
+
+- Removed the Gradio page and its launcher, build file and tests. The Windows app never used them. `v9.5.9` and
+  `v10.0.0` still have them.
 
 ## 2026-12-22 — v10.0.0: a native Windows app
 

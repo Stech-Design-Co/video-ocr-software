@@ -1,8 +1,6 @@
-# The V9 core — behavioural contract
+# How it is built
 
-What the carried-forward pipeline actually does. If v9.5.0 keeps this core, **this is the behaviour
-that must not regress**; if v9.5.0 replaces part of it, this is the baseline any replacement is
-measured against. Source of truth is the code in `../../modules/`; this file is the map, not a substitute for reading it.
+What the engine does and must keep doing. The code in `../../modules/` is the source of truth; this is the map.
 
 The scan modules, acyclic imports:
 
@@ -12,10 +10,13 @@ engine.py       ReadResult, Engine protocol, ChatEngine (any OpenAI-compatible e
 validation.py   normalize(), FrameValidation, checks, judge comparison
 pipeline.py     orchestrator: intake, sample, filter, read, validate, Excel
 session.py      the one running scan: start, cancel, swap gate, partial results; reports events
-app.py          Gradio UI — thin, no pipeline logic
+uistate.py      finished runs and corrections
+models.py       model files: status, download, delete
+runtime.py      the bundled llama-server
+host.py         the Windows app's end: commands in, events out, no pipeline logic
 ```
 
-Import direction: `app → session → pipeline → {engine, validation, runtime} → config`. Imports are **bare**
+Import direction: `host → session → pipeline → {engine, validation, runtime} → config`. Imports are **bare**
 (`from config import Config`), so a launch works from any directory.
 
 ## Back-end
@@ -182,16 +183,13 @@ validation: enabled True, format_check True, range_check False, temporal_check T
 Upscaling is adaptive and capped: enlarge small crops toward 1280px long side (max 4x), clamp
 anything above a 1920px ceiling. See [lessons.md](lessons.md) for why that cap is not optional.
 
-## Front-end
+## The Windows app
 
-Gradio, thin by rule. Upload, every setting exposed with hover tooltips, one static per-stage
-progress bar plus a live elapsed clock, a run log, a flagged count, Check GPU, Cancel with a
-Discard / Save-partial choice, and an Excel download. It shows the events of `session.Session`, which runs `process_video` on a worker thread, and
-gates the manual model swap with a Continue button. `launcher.py` is the entry point (and the exe's):
-it opens an Edge app-mode window at once on a "Starting" page, starts the server on
-`127.0.0.1:7860`, and exits when that window's Edge process ends (own profile under
-`%LOCALAPPDATA%\VideoOCR`, background mode off). If the port already answers it only opens a window.
-The exe is windowed (no console); output goes to `%LOCALAPPDATA%\VideoOCR\app.log`.
+`app/VideoOCR.App` (WinUI 3 pages: Scan, Live, Review, Settings) on `app/VideoOCR.Core` (engine client, settings, scan
+progress; no window code, so it is tested alone). The app starts the engine hidden and they exchange one JSON message per
+line over stdin and stdout: commands with replies, plus the events of `session.Session`. `hello` refuses a different
+protocol number. The engine is in a Windows job object, so it ends with the app even after a crash. Settings are in
+`ui_settings.json` beside the app (never the API key); logs are in `%LOCALAPPDATA%\VideoOCR`.
 
 ## Local runtime (`runtime.py`)
 

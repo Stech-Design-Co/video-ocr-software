@@ -1,90 +1,40 @@
 # Version lineage
 
-Every version in this project is a **complete, independent build**, not an incremental patch. Later
-versions are clean rebuilds and deliberately do not share code with earlier ones. All of them live
-side by side under the repo root.
+How the tool got here, oldest first. Folders under `archive/` are kept locally and are not in this repository.
 
-## The classic-OCR era — V1 to V6
+## V1 to V6: classic OCR
 
-`archive/legacy-v1-to-v6/`, organized by execution target rather than by feature:
+`archive/legacy-v1-to-v6/`. Single scripts built around conventional OCR with heavy preprocessing, in CPU, GPU and
+hybrid variants. V6 Hybrid was the workhorse: most of the hand-checked reference spreadsheets were produced or checked
+with it.
 
-- `Non-Accelerated/` — V1, V2
-- `CPU-only/` — V1, V2 (V2 adds multiprocessing)
-- `GPU-NPU-only/` — V1, V2, V3
-- `Hybrid/` — V1 through V6
+## V7 and V8: fine-tuning attempts
 
-All named `*extract_temp_from_video.py`. Single-script tools built around conventional OCR with
-heavy preprocessing. V6 Hybrid was the workhorse — most of the ground-truth spreadsheets under
-`lab-data-archive/validated/` were produced or checked with it.
+`archive/v7/` and `archive/v8/`. V7 tried fine-tuning TrOCR on lab frames. V8 only got as far as preparing training data.
 
-## V7 — fine-tuning attempt
+## v9.0.0: the rebuild that worked
 
-`archive/v7/`: `prepare_training_data.py`, `train_v7_trocr.py`, a V7 Hybrid extractor, and
-a `V7DataTrainFinetune.7z` training bundle. The angle was fine-tuning **TrOCR** on lab frames.
+Written from scratch around a vision-language model served by LM Studio, with a Gradio page. It set the rules every
+later version keeps:
 
-## V8 — training-data prep
+- Flag a doubtful reading, never change it. Measured confidence only. Stop loudly on errors. Explicit settings.
+- A second, different model reads every frame as a check on the first.
+- One folder per video, with the spreadsheet, the frames and the settings used.
 
-`archive/v8/`: just `CLAUDE.md`, `HOW_TO_USE_PREP.md`, and `prepare_training_data.py`.
-Never became a pipeline.
+## The first V10: set aside
 
-> **Standing rule since V9: do not read or copy V7/V8 code.** They are listed here for history only.
+`archive/v10-drafts/`. A plan for swappable web front ends on the V9 core. None of it was built: it had become mostly
+about the interface, which was not the priority then. It shares only its number with today's v10.
 
-## V9 — the clean rebuild that works
+## v9.5.0 to v9.5.9: one app, local models
 
-`modules/` (tag `v9.0.0`). Built from scratch, from a spec, in a single Claude Code session series.
-Five modules, a Gradio front-end, a vision-language model served by LM Studio. **This is the last
-version that runs end to end**, and its modules are the ones copied into
-`modules/`.
+Same core, no LM Studio needed: the app ships its own model runner (llama.cpp) and downloads its models. Later versions
+gave it its own window (v9.5.5), halved the download (v9.5.6), and made scans faster and moved the running scan out of the
+page's code (v9.5.9, a pre-release and the step towards v10).
 
-What V9 established, and v9.5.0 inherits:
+## v10.0.0: a native Windows app
 
-- The four-module architecture: config, back-end (swappable engine), interfacing (orchestrator),
-  validation — plus a thin front-end.
-- The trust guarantees: flag-never-alter, no fabricated confidence, fail loud, explicit config.
-- The independent-judge idea: a **second, different** vision-language model re-reads every frame,
-  and disagreement is the only trustworthy confidence signal available.
-- The output contract: `Outputs/<video_name>/{all_frames, flagged_frames, <video>.xlsx,
-  settings.txt}`.
+A WinUI 3 window (C#, `app/`) on the v9.5.9 reading engine (Python, `modules/`). The window starts the engine and the two
+exchange one JSON message per line. The old Gradio page was removed right after this release.
 
-Details of the contract are in [architecture.md](../.claude/project/architecture.md).
-
-## V10 — specced, scaffolded, skipped
-
-`archive/v10-drafts/`. The plan was a **front-end migration**: keep the V9 Python core,
-replace the single Gradio GUI with swappable vanilla-static web front-ends served by a local FastAPI
-bridge, add a multi-job queue, write a user manual last.
-
-How far it got:
-
-- `CLAUDE.md` and `changelog-and-notes/VersionNotesChangelog.md` written — a full architecture and a
-  five-increment build order.
-- V9 modules copied and renamed `V9*Mod.py` → `V10*Mod.py`, plus a `V10BridgeMod.py` /
-  `V10Bridge.py` stub.
-- Two Claude-Design-generated UI skeletons under `ui-ux-dummy-styles/` (`liquid-glass-dummy-ui`,
-  populated; `window-11-dummy-ui`, empty) and an empty `ui-ux-design-styles/` with a `test-harness`.
-
-**None of the five increments were built**, and the folder was renamed `V10_Skipped` (now `archive/v10-drafts`). It is now planned as `v10.0.0`.
-
-**Why (from the user, 2026-09-09):** V10 had become heavily UI-centric, and that was not what he
-wanted to spend effort on at the time. It was set aside rather than deleted, in case the front-end
-work is worth returning to later. So `archive/v10-drafts/` is **parked, not rejected** — the architecture
-was never tried and found wanting, it just was not the priority. Nothing in it is disqualified from
-being picked up again.
-
-The read-across for v9.5.0: a front-end-first version was the thing that stalled. Weigh accordingly.
-
-Things V10 left behind that v9.5.0 can still use:
-
-- The Liquid Glass design system (CSS tokens, a glass language, an icon set, Cascadia Mono) as a
-  **visual reference only** — never imported as app code.
-- The multi-job queue design (sequential processing, QUEUED/RUNNING/DONE badges, Cancel Job vs Stop
-  Queue vs per-item removal), already thought through in detail.
-- The known-setup-tasks list: the V9→V10 rename left fragile full-package imports and stale `V9*`
-  docstrings. **Any rename in v9.5.0 will hit exactly the same two problems** — use bare imports from
-  the start.
-
-## v9.5.0 — next
-
-Starts with the V9 modules copied verbatim into `modules/` and
-`.claude/project/`. The scope is in `.claude/project/spec.md` and the draft build plan in
-`.claude/project/plans/`.
+What changed in each version is in the [changelog](changelog.md).

@@ -1,7 +1,7 @@
 # Rules — Video OCR
 
 Stable framing for this project. This file rarely changes. Session start order is in `CLAUDE.md`:
-`state.md` first. **What to build lives in [spec.md](spec.md).**
+`state.md` first.
 
 ## What this project is
 
@@ -9,10 +9,8 @@ A pipeline that reads a **digital numeric display** out of video footage with a 
 vision-language model, validates the readings, and exports one spreadsheet per video. Built for
 reading a thermometer during elastocaloric / tensile tests, but nothing is hard-wired to
 temperature — reading format, valid range, and the reading prompt are per-run settings. Offline by
-default; an optional OpenAI-compatible endpoint with an API key is planned for v9.5.0 (not built yet). **Accuracy and trustworthy output beat speed**; this is an offline batch tool.
+default; an OpenAI-compatible endpoint with an API key is optional. **Accuracy and trustworthy output beat speed**; this is an offline batch tool.
 
-`v9.0.0` is the released version and the last that fully works end to end (`v9.5.0` is next). Its
-code is in `../../modules/`, and v9.5.0 builds on it there; tag `v9.0.0` keeps the original.
 See [lineage.md](../../docs/lineage.md) for the whole version history.
 
 ## Where things live
@@ -37,8 +35,5 @@ CLAUDE.md states them; this is the reasoning, so edge cases can be judged rather
   errors a few times, then stop with a clear message; never dress a partial run up as complete.
 - **One core.** Every UI calls the same pipeline, so a UI can never change results, and the model
   engine is swappable behind one interface.
-
-Once increment 1 lands, the checkable parts of these (verbatim storage, same frame same reading, UI
-does not change results) are enforced by tests, not by this file.
 
 Record user-visible changes in `docs/changelog.md`.

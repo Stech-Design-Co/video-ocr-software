@@ -15,15 +15,14 @@ true when written, not a guarantee.
 - Python 3.13. **The dependencies live in that interpreter** (the one with `requirements.txt` installed) —
   a different Python on PATH will not have them.
 - Present: `requests`, `cv2` (opencv-python), `numpy`, `PIL` (pillow), `openpyxl`, `httpx`,
-  `gradio`.
-- V9's `requirements.txt`: `opencv-python`, `numpy`, `pillow`, `openpyxl`, `gradio`, `requests`.
+  `huggingface_hub`. The project needs only what `requirements.txt` lists.
 - The back-end deliberately uses `requests`, not the `openai` SDK — `requests` was already present
   and the API surface needed is one POST.
 - **Every install needs explicit approval before running.** Do not `pip install` unprompted.
 
 ## LM Studio
 
-The whole pipeline depends on it. It must be running with the local server on.
+Optional since v9.5.0: only for runs that use it as a remote server. Then its local server must be on.
 
 - Base URL: `http://127.0.0.1:1234/v1` (OpenAI-compatible).
 - Reader model: `qwen/qwen3-vl-4b` — Q4_K_M GGUF, ~3.3 GB.
@@ -38,15 +37,13 @@ The whole pipeline depends on it. It must be running with the local server on.
 ## Ports
 
 - `1234` — LM Studio local server.
-- `7860` — the Gradio front-end. A background server holding this port will make a fresh launch
-  fail with `address already in use`; the V9 front-end checks and reuses instead of erroring.
 
 ## Paths
 
 Project root: the repo root. No absolute paths are
 recorded here because this file is published.
 
-Sibling directories under the repo root (all read-only reference for v9.5.0):
+Sibling directories under the repo root (read-only reference):
 `archive/`, `lab-data/` and `lab-data-archive/` (footage, results, outputs, debug frames).
 
 ## Git

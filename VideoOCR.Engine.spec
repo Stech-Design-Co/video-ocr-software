@@ -1,4 +1,4 @@
-# The engine behind the Windows app (modules/host.py), without Gradio. tools/build_app.py runs this.
+# The engine behind the Windows app (modules/host.py). tools/build_app.py runs this.
 # Output: <distpath>/engine/VideoOCR.Engine.exe, with runtime/ (llama-server) beside it. Models stay outside.
 import shutil
 from pathlib import Path
@@ -13,7 +13,7 @@ a = Analysis(
     datas=datas,
     binaries=binaries,
     hiddenimports=hidden,
-    # the web page is not used here; the rest as in VideoOCR.spec
+    # large packages that may be installed on this computer but are not used
     excludes=["gradio", "gradio_client", "tkinter", "matplotlib", "torch", "torchvision", "torchaudio", "paddle",
               "paddleocr", "transformers", "tensorboard", "tensorflow", "cupy", "cupyx", "cupy_backends"],
 )
