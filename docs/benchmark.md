@@ -8,7 +8,7 @@ For development. You need the source, the models, an NVIDIA card with nothing el
 python tools/benchmark.py
 ```
 
-It draws six short test videos whose true readings are known, scans them with the code in this checkout, and prints a score.
+It takes about ten minutes. It draws six short test videos whose true readings are known, scans them with the code in this checkout, and prints a score.
 It fails (exit code 1) if there are fewer right readings than in `tools/benchmark_baseline.json`, or more wrong readings that
 nothing flagged. The same code reads the same video the same way every time, so any difference comes from the change.
 
@@ -35,7 +35,7 @@ python tools/scan.py results VIDEO
 python tools/scorer.py results/RUN TRUTH --list
 ```
 
-`TRUTH` is a folder with a hand-checked spreadsheet, or a `.csv` with the columns `time_s,reading` one row per change, from when the value shows,
+`TRUTH` is a folder with a hand-checked spreadsheet, or a `.csv` with the columns `time_s,reading`: one row per change, from when the value shows,
 and a last row with the end of the video and an empty reading. One sample per second is scored: the first.
 Without arguments, `scorer.py` only scores old readings saved in the hand-checked spreadsheets. That does not test the app.
 
