@@ -28,6 +28,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from dataclasses import asdict, dataclass
 from datetime import datetime
+from itertools import islice
 from pathlib import Path
 
 import cv2
@@ -343,24 +344,35 @@ def _sharpness(frame: np.ndarray) -> float:
     return float(cv2.meanStdDev(cv2.Laplacian(gray, cv2.CV_64F))[1][0, 0] ** 2)
 
 
+def _glance(frame: np.ndarray) -> np.ndarray:
+    """A small, slightly blurred grey copy, to see whether the display changed between two frames."""
+    small = cv2.resize(frame, (160, max(1, round(160 * frame.shape[0] / frame.shape[1]))), interpolation=cv2.INTER_AREA)
+    return cv2.GaussianBlur(cv2.cvtColor(small, cv2.COLOR_BGR2GRAY), (0, 0), 1)
+
+
+def _score(frame: np.ndarray) -> tuple[float, np.ndarray]:
+    return _sharpness(frame), _glance(frame)
+
+
 def _sharpest(window, scorers: ThreadPoolExecutor) -> np.ndarray | None:
-    """The sharpest frame of `window` (an iterator), the first one on a tie; None if it is empty.
-    Scored on several threads while the next frame decodes, with at most 16 frames in memory."""
-    best_sharp, best = -1.0, None
-    waiting: deque = deque()
-
-    def settle() -> None:
-        nonlocal best_sharp, best
-        frame, score = waiting.popleft()
-        if score.result() > best_sharp:
-            best_sharp, best = score.result(), frame
-
-    for frame in window:
-        waiting.append((frame, scorers.submit(_sharpness, frame)))
-        if len(waiting) >= 16:
-            settle()
-    while waiting:
-        settle()
+    """The sharpest frame of `window` (an iterator) that was not caught while the display changed: of every 16
+    frames, only the third that differs least from its neighbours counts, plus those that differ by no more than
+    camera noise does (up to 3 grey levels; a digit that changes makes 14 or more). Two numbers on top of each
+    other look sharp too, and can read as a number that was never shown. The first one on a tie; None if the window
+    is empty. Scored on several threads while the next frame decodes, with at most 17 frames in memory."""
+    best_sharp, best, last = -1.0, None, None
+    window = iter(window)
+    while batch := [(frame, scorers.submit(_score, frame)) for frame in islice(window, 16)]:
+        sharp, looks = zip(*(score.result() for _, score in batch))
+        before = (last if last is not None else looks[0], *looks)
+        steps = [float(np.percentile(cv2.absdiff(a, b), 99)) for a, b in zip(before, looks)] + [0.0]
+        change = [max(pair) for pair in zip(steps, steps[1:])]  # to the frame before and the one after
+        limit = max(sorted(change)[(len(batch) - 1) // 3], 3)
+        for i, (frame, _) in enumerate(batch):
+            if change[i] <= limit and sharp[i] > best_sharp:
+                best_sharp, best = sharp[i], frame
+        last = looks[-1]
+        del batch  # or it stays in memory while the next one fills
     return best
 
 
@@ -394,7 +406,7 @@ def sample_frames(
     """Sample one frame per window (1/samples_per_second), filter it, and save it.
 
     laplacian (default): pick the sharpest frame in each window by variance of
-    the Laplacian. first_frame: take the first frame of each window. The saved
+    the Laplacian, leaving out frames caught while the display changed. first_frame: take the first frame of each window. The saved
     image is the SELECTED FILTER applied to the chosen frame - i.e. exactly what
     the model will read. `progress`, if given, is called as
     progress(stage, current, total). If a `cancel` Event is set, raise Cancelled

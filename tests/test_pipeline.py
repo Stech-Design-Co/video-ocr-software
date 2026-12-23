@@ -22,7 +22,7 @@ class Fake:
     """Reads a value from the frame's mean brightness; counts calls; can die after N reads."""
     engine_name = "fake:m"
 
-    def __init__(self, die_after=None, conf=0.9):
+    def __init__(self, die_after=None, conf=0.99):
         self.calls, self.die_after, self.conf = 0, die_after, conf
 
     def read(self, image):
@@ -103,16 +103,28 @@ class PipelineTests(unittest.TestCase):
             out.mkdir()
             self.assertEqual([f.second for f in pipeline.sample_frames(self.tmp / "v.mp4", self.cfg, out)][:3], want, fps)
 
-    def test_picks_the_sharpest_frame_of_each_second(self):
-        rng = np.random.default_rng(0)
-        shots = [np.full((48, 64, 3), 90, np.uint8) for _ in range(40)]
-        shots[23] = rng.integers(0, 255, (48, 64, 3), np.uint8)
+    def test_picks_the_sharpest_steady_frame_of_each_second(self):
+        def shot(text, blur):
+            im = np.full((96, 160, 3), 60, np.uint8)
+            cv2.putText(im, text, (10, 65), cv2.FONT_HERSHEY_SIMPLEX, 1.6, (255, 255, 255), 3)
+            return cv2.GaussianBlur(im, (0, 0), blur)
+
+        old, new = [shot("24.9", 2) for _ in range(8)], [shot("25.1", 1) for _ in range(8)]
+        mixed = cv2.addWeighted(shot("24.9", 0.5), 0.6, shot("25.1", 0.5), 0.6, 0)  # the sharpest of all
+        self.assertGreater(pipeline._sharpness(mixed), pipeline._sharpness(new[0]))
+        flat = [np.full((48, 64, 3), 90, np.uint8) for _ in range(20)]
         with pipeline.ThreadPoolExecutor(4) as ex:
-            self.assertIs(pipeline._sharpest(iter(shots), ex), shots[23])
-            self.assertIs(pipeline._sharpest(iter(shots[:20]), ex), shots[0])  # a tie: the first
+            self.assertIs(pipeline._sharpest(iter([*old, mixed, *new]), ex), new[1])  # not mixed, nor the one after
+            self.assertIs(pipeline._sharpest(iter(old), ex), old[0])
+            self.assertIs(pipeline._sharpest(iter(flat), ex), flat[0])  # a tie: the first
+            self.assertIs(pipeline._sharpest(iter([mixed]), ex), mixed)
             self.assertIsNone(pipeline._sharpest(iter([]), ex))
-        want = cv2.Laplacian(cv2.cvtColor(shots[23], cv2.COLOR_BGR2GRAY), cv2.CV_64F).var()
-        self.assertAlmostEqual(pipeline._sharpness(shots[23]) / want, 1, places=12)
+            # a blinking display in a clean recording: the dark frames are all alike, the lit ones carry some noise
+            rng = np.random.default_rng(0)
+            lit = [cv2.add(new[0], rng.normal(0, 3, new[0].shape), dtype=cv2.CV_8U) for _ in range(8)]
+            self.assertTrue(any(pipeline._sharpest(iter([np.zeros_like(mixed)] * 7 + lit), ex) is f for f in lit))
+        want = cv2.Laplacian(cv2.cvtColor(mixed, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var()
+        self.assertAlmostEqual(pipeline._sharpness(mixed) / want, 1, places=12)
 
     def test_cache_hit_skips_engine(self):
         e1, e2 = Fake(), Fake()
@@ -169,7 +181,7 @@ class PipelineTests(unittest.TestCase):
         hdr = [c.value for c in ws[1]]
         self.assertEqual(hdr[:12], pipeline.EXCEL_HEADERS[:12])
         self.assertEqual(hdr[12], "read_confidence")
-        self.assertEqual(ws.cell(2, 13).value, 0.9)
+        self.assertEqual(ws.cell(2, 13).value, 0.99)
         self.assertEqual(ws.cell(2, 10).value, "no")
         self.assertEqual(ws.cell(5, 10).value, "yes")
         self.assertEqual(ws.cell(5, 1).fill.fgColor.rgb[-6:], "FFC7CE")
