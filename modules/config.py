@@ -39,7 +39,7 @@ MODEL_SOURCES = {
 }
 # Flag a local read whose confidence is below this. From the masked bench (tools/bench.py).
 # Models left out read at ~1.0 even when wrong, so only the judge can catch their misreads.
-CONFIDENCE_CUTOFFS = {"qwen3.5-9b": 0.9}
+CONFIDENCE_CUTOFFS = {"qwen3.5-9b": 0.95}
 Interpolation = Literal["nearest", "linear", "cubic"]
 AdaptiveMethod = Literal["mean", "gaussian"]
 
