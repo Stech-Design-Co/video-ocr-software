@@ -14,7 +14,8 @@ from typing import Literal
 SYSTEM_PROMPT = (
     # Same words the model bench calibrated the confidence cutoffs on (tools/bench.py);
     # changing them means re-running the bench.
-    'Read the number on the digital display. Answer as JSON: {"reading": "<number>"}.'
+    'Read the main number on the digital display, the one with the largest digits. Faint segments are switched off: '
+    'ignore them. Answer as JSON: {"reading": "<number>"}.'
 )
 
 SamplingMethod = Literal["laplacian", "first_frame"]
