@@ -1,4 +1,5 @@
 """Pipeline: run folders, read cache and resume, Excel output, run.log (fake engine, synthetic video)."""
+import re
 import sys
 import tempfile
 import threading
@@ -38,6 +39,17 @@ def make_video(path, seconds=4, fps=5):
         for _ in range(fps):
             w.write(np.full((48, 64, 3), 20 + 40 * s, np.uint8))
     w.release()
+
+
+def make_cut_video(path, keep=0.6, frames=20, fps=1):
+    """An .avi with its end cut off: it opens, says it holds `frames`, and stops early with no error."""
+    w = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"MJPG"), fps, (64, 48))
+    rng = np.random.default_rng(0)
+    for _ in range(frames):
+        w.write(rng.integers(0, 255, (48, 64, 3), np.uint8))
+    w.release()
+    data = path.read_bytes()
+    path.write_bytes(data[:int(len(data) * keep)])
 
 
 class PipelineTests(unittest.TestCase):
@@ -213,7 +225,8 @@ class PipelineTests(unittest.TestCase):
             out = self.run_video(First(), log=log.append)
         self.assertTrue(all(waited))
         self.assertEqual(load_workbook(out).active.max_row, 5)
-        self.assertEqual([line.split(":")[0] for line in log[:2]], ["sampling", "reading"])
+        texts = [line[10:].split(":")[0] for line in log]
+        self.assertLess(texts.index("Picking frames finished"), texts.index("First read finished"))
 
     def test_partial_says_how_much_of_the_video_was_read(self):
         make_video(self.video, seconds=5)
@@ -305,11 +318,144 @@ class PipelineTests(unittest.TestCase):
                 out = self.run_video(e)
                 self.assertEqual((out.name, load_workbook(out).active.max_row), (f"{name}.xlsx", 5))
 
-    def test_run_log_written(self):
-        out = self.run_video()
-        log = (out.parent / "run.log").read_text(encoding="utf-8")
-        self.assertIn("sampling:", log)
-        self.assertIn("total:", log)
+    def timeline(self, lines):
+        """The texts of timeline lines, durations blanked; every line starts with the clock time."""
+        for line in lines:
+            self.assertRegex(line, r"^\d\d:\d\d:\d\d  \S")
+        return [re.sub(r"(\(|total )(\d+ s|\d+:\d\d)", r"\1T", line[10:]) for line in lines]
+
+    def test_timeline_in_window_and_run_log(self):
+        self.cfg.validation.judge = True
+        judge = Fake()
+        judge.engine_name = "fake:judge"
+        log = []
+        out = self.run_video(judge_engine=judge, log=log.append, place=" (1 of 2)")
+        self.assertEqual((out.parent / "run.log").read_text(encoding="utf-8").splitlines(), log)
+        self.assertEqual(self.timeline(log), [
+            "clip.mp4 (1 of 2) started", "Picking frames and first read started",
+            "Picking frames finished: 4 frames (T)", "First read finished: 4 frames (T)", "Second opinion started",
+            "Second opinion finished: 4 frames (T)", "Flagged: 1", "Spreadsheet saved, total T"])
+        self.assertEqual([pipeline._took(s) for s in (9.6, 129, 3725)], ["10 s", "2:09", "1:02:05"])
+
+    def test_loading_lines_only_for_a_local_model_that_is_not_loaded(self):
+        self.cfg.validation.judge = True
+        judge = Fake()
+        judge.engine_name = "fake:judge"
+        engines = {"reader": Fake(), "judge": judge}
+        log, loading = [], []
+
+        def scan(server=None):
+            log.clear()
+            loading.clear()
+            with mock.patch.object(pipeline, "make_engine", lambda cfg, role: engines[role]), \
+                    mock.patch.object(pipeline, "_SERVER", server):
+                pipeline.process_video(self.video, self.cfg, log=log.append,
+                                       on_loading=lambda role, model: loading.append((role, model)))
+            return self.timeline(log)
+
+        texts = scan()  # no server yet, as with the window tests' fake host
+        self.assertEqual(loading, [("reader", "qwen3.5-9b"), ("judge", "glm-4.6v-flash")])
+        self.assertEqual(texts[1:3] + texts[6:8], [
+            "Loading reader: qwen3.5-9b", "Reader ready (T)",
+            "Unloading reader, loading second opinion: glm-4.6v-flash", "Second opinion ready (T)"])
+        self.assertNotIn("Second opinion started", texts)
+
+        server = mock.Mock(model=pipeline.model_files(self.cfg.models_dir, "glm-4.6v-flash")[0])
+        server.proc.poll.return_value = None  # running, the second opinion still loaded from the last video
+        texts = scan(server)
+        self.assertIn("Unloading second opinion, loading reader: qwen3.5-9b", texts)
+        self.assertEqual(loading, [("reader", "qwen3.5-9b")])  # the judge is "already loaded" here
+
+        server.model = pipeline.model_files(self.cfg.models_dir, "qwen3.5-9b")[0]
+        scan(server)
+        self.assertEqual([role for role, _ in loading], ["judge"])
+        self.cfg.backend = "endpoint"
+        scan()
+        self.assertEqual(loading, [])
+
+    def test_settings_txt_keeps_its_lines(self):
+        """tools/compare_runs.py compares these line by line with v9.5.9: no new lines, same format."""
+        self.cfg.validation.judge = True
+        judge = Fake()
+        judge.engine_name = "fake:judge"
+        hms = r"00:00:\d\d\.\d{3}"
+        timing = lambda run: (run / "settings.txt").read_text(encoding="utf-8").split("[timing]\n")[1].splitlines()
+        lines = timing(self.run_video(judge_engine=judge).parent)
+        want = [rf"sampling: {hms}  \(4 frames, read meanwhile\)", f"reading: {hms}", f"judging: {hms}",
+                f"validation: {hms}", r"flagged: \d", f"total: {hms}"]
+        self.assertEqual(len(lines), len(want), lines)
+        for line, pattern in zip(lines, want):
+            self.assertRegex(line, f"^{pattern}$")
+
+        cancel = threading.Event()
+        cancel.set()
+        with self.assertRaises(pipeline.Cancelled) as c:
+            self.run_video(cancel=cancel)
+        self.assertEqual(timing(c.exception.partial.base),
+                         ["CANCELLED during reading (0 of an unknown number of frames read)"])
+
+    def test_a_cut_video_is_warned_about_and_keeps_its_readings(self):
+        self.video = self.tmp / "clip.avi"
+        make_cut_video(self.video)
+        log, warnings = [], []
+        out = self.run_video(log=log.append, on_warning=warnings.append)
+        read = load_workbook(out).active.max_row - 1
+        self.assertLess(read, 19)
+        self.assertEqual(warnings, [f"Only {read} of about 20 seconds could be read from clip.avi. The file may be "
+                                    "damaged or cut short, or its stated length may be wrong: check that the last "
+                                    "reading matches the end of the video. The readings that were made are kept."])
+        self.assertIn(f"Warning: {warnings[0]}", (out.parent / "run.log").read_text(encoding="utf-8"))
+        texts = self.timeline(log)
+        self.assertLess(next(i for i, t in enumerate(texts) if t.startswith("Flagged: ")), texts.index(f"Warning: {warnings[0]}"))
+
+        cancel = threading.Event()  # cancelled: never warned, even with the sampling done
+        with self.assertRaises(pipeline.Cancelled):
+            self.run_video(cancel=cancel, on_warning=warnings.append,
+                           progress=lambda s, cur, n: cancel.set() if s == "validating" or cur == read else None)
+        self.assertEqual(len(warnings), 1)
+
+    def test_a_trimmed_mp4_is_measured_by_what_it_plays(self):
+        """A trimmed clip can hold frames it does not play, and OpenCV counts them; its header has the real length."""
+        cut = self.tmp / "cut.avi"
+        make_cut_video(cut)
+        self.assertIsNone(pipeline._mp4_seconds(cut))
+        warnings = []
+        with mock.patch.object(pipeline, "_mp4_seconds", return_value=11):  # plays what was read
+            pipeline.sample_frames(cut, self.cfg, self.tmp, on_short=warnings.append)
+        self.assertEqual(warnings, [])
+        w = cv2.VideoWriter(str(self.video), cv2.VideoWriter_fourcc(*"mp4v"), 5, (64, 48))
+        for _ in range(100):
+            w.write(np.full((48, 64, 3), 90, np.uint8))
+        w.release()
+        self.assertAlmostEqual(pipeline._mp4_seconds(self.video), 20, delta=0.3)
+        for junk in (b"", b"abc", b"\0" * 64, self.video.read_bytes()[:40]):
+            cut.write_bytes(junk)
+            self.assertIsNone(pipeline._mp4_seconds(cut))
+
+    def test_healthy_videos_are_never_warned_about(self):
+        for fps, rate in ((5, 1), (5, 0.5), (5, 9), (29.97, 1), (30, 0.7), (7.5, 2), (0.4, 1)):
+            with self.subTest(fps=fps, rate=rate):
+                w = cv2.VideoWriter(str(self.video), cv2.VideoWriter_fourcc(*"mp4v"), fps, (64, 48))
+                for _ in range(100):
+                    w.write(np.full((48, 64, 3), 90, np.uint8))
+                w.release()
+                self.cfg.samples_per_second = rate
+                out = self.tmp / f"h{fps}_{rate}"
+                out.mkdir()
+                warnings = []
+                pipeline.sample_frames(self.video, self.cfg, out, on_short=warnings.append)
+                self.assertEqual(warnings, [])
+
+    def test_a_video_that_cannot_be_read_is_a_video_error(self):
+        bad = self.tmp / "bad.mp4"
+        bad.write_bytes(b"not a video")
+        for self.video, text in ((self.tmp / "gone.mp4", "Video not found"), (bad, "Cannot open video")):
+            with self.assertRaisesRegex(pipeline.VideoError, text):
+                self.run_video()
+        self.video = self.tmp / "clip.mp4"
+        with mock.patch.object(pipeline, "_sharpest", return_value=None), \
+                self.assertRaisesRegex(pipeline.VideoError, "No frames sampled"):
+            self.run_video()
 
     def test_run_log_has_traceback(self):
         with self.assertRaises(RuntimeError):

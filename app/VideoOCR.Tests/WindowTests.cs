@@ -19,6 +19,7 @@ public partial class WindowTests
     Process _app = null!;
     AutomationElement _window = null!;
     string _downloadStep = "0.1", _loadTime = "0";
+    string? _engineCommand; // null: the fake engine as it is
 
     // --- driving the window ---
     void Launch(AppSettings? saved = null)
@@ -36,7 +37,7 @@ public partial class WindowTests
     Process StartProcess() => Process.Start(new ProcessStartInfo(Path.Combine(AppFolder, "VideoOCR.exe"))
     {
         UseShellExecute = false,
-        Environment = { ["VIDEOOCR_ENGINE"] = $"{Fixture.Python}|{Fixture.FakeHost}", ["VIDEOOCR_HOME"] = _tmp, ["FAKE_DOWNLOAD_STEP"] = _downloadStep, ["FAKE_LOAD_TIME"] = _loadTime },
+        Environment = { ["VIDEOOCR_ENGINE"] = _engineCommand ?? $"{Fixture.Python}|{Fixture.FakeHost}", ["VIDEOOCR_HOME"] = _tmp, ["FAKE_DOWNLOAD_STEP"] = _downloadStep, ["FAKE_LOAD_TIME"] = _loadTime },
     })!;
 
     void Start()
@@ -101,8 +102,18 @@ public partial class WindowTests
         catch (InvalidOperationException) { } // choosing closed it
     }
 
-    void PickTheVideo() => Pattern<SelectionItemPattern>(Wait("the video in the list", () => Get("Picked").FindFirst(TreeScope.Children,
+    /// <summary>The folder's videos are behind a row that starts closed.</summary>
+    void OpenVideos()
+    {
+        if (!On("PickRow")) Flip("PickRow");
+    }
+
+    void PickTheVideo()
+    {
+        OpenVideos();
+        Pattern<SelectionItemPattern>(Wait("the video in the list", () => Look("PickRow") is null ? null : Get("Picked").FindFirst(TreeScope.Children,
         new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem))), SelectionItemPattern.Pattern).Select();
+    }
 
     /// <summary>The last command of this name the window sent; the fake engine writes them to its log.</summary>
     JsonObject? Sent(string command)
@@ -241,7 +252,7 @@ public partial class WindowTests
         SlowReads(0.8);
         Press("StartButton");
         var seen = new HashSet<string>();
-        try { Wait("the second video", () => { seen.Add(Text("Status")); return Text("Status").Contains("(2 of 2)"); }, 30); }
+        try { Wait("the second video", () => { seen.Add(Text("ProgressRow")); return Text("ProgressRow").Contains("(2 of 2)"); }, 30); }
         catch (TimeoutException) { Assert.Fail(string.Join("\n", seen) + "\n" + Sent("scan.start")); }
         int most = 0;
         Wait("Done", () =>
@@ -252,7 +263,13 @@ public partial class WindowTests
         Assert.AreEqual(4, most);
     }
 
-    AutomationElementCollection Videos() => Get("Picked").FindAll(TreeScope.Children, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem));
+    AutomationElementCollection Videos()
+    {
+        OpenVideos();
+        AutomationElementCollection Items() => Get("Picked").FindAll(TreeScope.Children, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem));
+        Wait("the list to fill", () => Items().Count > 0); // it is drawn only once the row is open
+        return Items();
+    }
 
     [TestMethod]
     public void ManualSwapWaitsForContinue()

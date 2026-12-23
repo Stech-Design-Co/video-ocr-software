@@ -55,6 +55,76 @@
             <Style x:Key="StopButton" TargetType="Button" BasedOn="{StaticResource DefaultButtonStyle}">
                 <Setter Property="Foreground" Value="{ThemeResource StopBrush}" />
             </Style>
+            <!-- a row that opens and closes what is under it: a ToggleButton, so keyboard, focus and state come with it.
+                 Content is the title; Tag holds anything more that belongs to the row -->
+            <Style x:Key="FoldRow" TargetType="ToggleButton">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{ThemeResource TextFillColorPrimaryBrush}" />
+                <Setter Property="HorizontalAlignment" Value="Stretch" />
+                <Setter Property="Padding" Value="8,6" />
+                <Setter Property="UseSystemFocusVisuals" Value="True" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ToggleButton">
+                            <Grid x:Name="Row" Background="{TemplateBinding Background}" CornerRadius="4" Padding="{TemplateBinding Padding}">
+                                <VisualStateManager.VisualStateGroups>
+                                    <VisualStateGroup x:Name="CommonStates">
+                                        <VisualState x:Name="Normal" />
+                                        <VisualState x:Name="PointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="Row.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Pressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="Row.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="Checked">
+                                            <VisualState.Setters>
+                                                <Setter Target="Chevron.Glyph" Value="&#xE70D;" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="CheckedPointerOver">
+                                            <VisualState.Setters>
+                                                <Setter Target="Row.Background" Value="{ThemeResource SubtleFillColorSecondaryBrush}" />
+                                                <Setter Target="Chevron.Glyph" Value="&#xE70D;" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                        <VisualState x:Name="CheckedPressed">
+                                            <VisualState.Setters>
+                                                <Setter Target="Row.Background" Value="{ThemeResource SubtleFillColorTertiaryBrush}" />
+                                                <Setter Target="Chevron.Glyph" Value="&#xE70D;" />
+                                            </VisualState.Setters>
+                                        </VisualState>
+                                    </VisualStateGroup>
+                                </VisualStateManager.VisualStateGroups>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
+                                <Grid HorizontalAlignment="Left" ColumnSpacing="8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <ContentPresenter Content="{TemplateBinding Content}" />
+                                    <FontIcon x:Name="Chevron" Grid.Column="1" Glyph="&#xE76C;" FontSize="12" VerticalAlignment="Center" />
+                                </Grid>
+                                <!-- not a ContentPresenter: with no Tag that would show Content a second time, which ends the app -->
+                                <ContentControl Grid.Row="1" Content="{TemplateBinding Tag}" HorizontalContentAlignment="Stretch" IsTabStop="False" />
+                            </Grid>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <!-- what a FoldRow opens: indented, with a thin line that connects it to the row -->
+            <Style x:Key="FoldContent" TargetType="Border">
+                <Setter Property="BorderBrush" Value="{ThemeResource LineBrush}" />
+                <Setter Property="BorderThickness" Value="1,0,0,0" />
+                <Setter Property="Margin" Value="16,2,8,2" />
+                <Setter Property="Padding" Value="15,2,0,2" />
+            </Style>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

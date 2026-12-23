@@ -88,6 +88,16 @@ class HostTest(unittest.TestCase):
         self.assertTrue(self.ask("runs.save_corrections", run=run["path"], corrections={"t0001.png": "21.5"})["ok"])
         self.assertEqual([r["corr"] for r in self.ask("runs.load", run=run["path"])["rows"]], ["", "21.5", "", ""])
 
+    def test_loading_and_a_skipped_video_reach_the_window(self):
+        """The local backend with fake models, as the window tests drive it: no server to ask what is loaded."""
+        self.assertTrue(self.ask("scan.start", videos=[str(self.tmp / "gone.mp4"), str(self.video)], config={
+            "outputs_dir": self.out, "models_dir": str(self.tmp), "backend": "local"})["ok"])
+        got = self.until(*self.END)
+        self.assertEqual([e["role"] for e in got if e["event"] == "scan.loading"], ["reader", "reader", "judge"])
+        skipped = next(e for e in got if e["event"] == "scan.video_failed")
+        self.assertEqual(skipped["name"], "gone.mp4")
+        self.assertEqual(got[-1], {"event": "scan.done", "failed": [{k: skipped[k] for k in ("name", "message")}]})
+
     def test_open_a_run_from_anywhere(self):
         """A run moved elsewhere, at a path over Windows' usual 260 characters; opening it writes nothing."""
         self.assertTrue(self.scan()["ok"])

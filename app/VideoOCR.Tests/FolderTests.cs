@@ -27,7 +27,7 @@ public partial class WindowTests
         Named("Nothing to see here!"); // the button works without any run in the output folder
         Assert.IsNull(Look("BackToRunsButton"));
         OpenFolder(run);
-        Wait("which folder", () => Text("FolderText") == $"Showing the folder you opened: {run}");
+        Wait("which folder", () => Value(Get("FolderPath")) == run);
         WaitPicked("moved run");
         Assert.AreEqual("1 of 5 frames are missing from this folder.", Text("Message"));
         Flip("FlaggedOnly");
@@ -45,9 +45,10 @@ public partial class WindowTests
         Press("RefreshButton");
         Page("NavScan");
         Page("NavReview");
-        Wait("still that folder", () => Text("FolderText").EndsWith(run) && Correction("00:03") == "24.2");
+        Wait("still that folder", () => Value(Get("FolderPath")) == run && Correction("00:03") == "24.2");
         Press("BackToRunsButton");
         Named("Nothing to see here!");
+        Assert.AreEqual(Out, Value(Get("FolderPath")));
         Assert.IsNull(Look("BackToRunsButton"));
         OpenFolder(run);
         WaitPicked("moved run");

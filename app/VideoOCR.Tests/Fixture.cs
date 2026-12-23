@@ -45,6 +45,11 @@ static class Fixture
         return path;
     }
 
+    /// <summary>A 20 s .avi with its last 40% cut off: it opens, stops early and gives no error.</summary>
+    public static void CutVideo(string path) => Run(Python, "-c",
+        "import sys; sys.path[:0] = sys.argv[1:3]; from pathlib import Path; from test_pipeline import make_cut_video; make_cut_video(Path(sys.argv[3]))",
+        Path.Combine(Repo, "modules"), Path.Combine(Repo, "tests"), path);
+
     static readonly Lazy<string> Clip = new(() => // made once: every test wants the same one
     {
         var path = Path.Combine(NewFolder(), "clip.mp4");

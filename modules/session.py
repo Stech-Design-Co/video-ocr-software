@@ -63,9 +63,11 @@ def health(models_dir: str, reader: str, judge: str) -> list[str]:
 
 
 class Session:
-    """Events, in order: video {name, i, n}, then progress {stage, current, total}, reading {t, frame, read, conf},
-    log {line}, waiting_swap {} and flagged {count} as they happen, video_done {sheet}; the last event is always
-    one of done {}, cancelled {partial: bool} or error {message}."""
+    """Events, in order: video {name, i, n}, then loading {role, model}, progress {stage, current, total},
+    reading {t, frame, read, conf}, log {line}, waiting_swap {} and flagged {count} as they happen, warning
+    {message}, video_done {sheet}; video_failed {name, message} takes the place of all that follows video for a
+    video that can't be read. The last event is always one of done {failed: [{name, message}]},
+    cancelled {partial: bool} or error {message}."""
 
     def __init__(self) -> None:
         self.partial: PartialRun | None = None  # the last cancelled run, until saved or discarded
@@ -100,30 +102,63 @@ class Session:
             self._swap.wait()
             self._swap.clear()
 
+        def show(line: str) -> None:
+            emit("log", {"line": line})
+
         last = "error", {"message": "The scan stopped unexpectedly."}
+        timeline = logged = pipeline.Timeline(show)  # `logged`: the latest one with a run.log
+        failed, only = [], None
         try:
             for i, video in enumerate(videos, start=1):
+                if self._cancel.is_set():
+                    raise Cancelled()
                 emit("video", {"name": video.name, "i": i, "n": len(videos)})
-                sheet = pipeline.process_video(
-                    video, cfg, on_manual_swap=swap_gate, cancel=self._cancel,
-                    progress=lambda stage, cur, total: emit("progress", {"stage": stage, "current": cur, "total": total}),
-                    on_reading=lambda sf, r: emit("reading", {
-                        "t": sf.second, "frame": str(sf.frame_path), "read": uistate._reading(r.raw_text, None),
-                        "conf": r.confidence}),
-                    on_flagged=lambda n: emit("flagged", {"count": n}),
-                    log=lambda line: emit("log", {"line": line}))
-                self.run = Path(sheet).parent
-                emit("video_done", {"sheet": str(sheet)})
-            last = "done", {}
+                timeline = pipeline.Timeline(show)
+                try:
+                    sheet = pipeline.process_video(
+                        video, cfg, on_manual_swap=swap_gate, cancel=self._cancel,
+                        progress=lambda stage, cur, total: emit("progress",
+                                                                {"stage": stage, "current": cur, "total": total}),
+                        on_reading=lambda sf, r: emit("reading", {
+                            "t": sf.second, "frame": str(sf.frame_path), "read": uistate._reading(r.raw_text, None),
+                            "conf": r.confidence}),
+                        on_flagged=lambda n: emit("flagged", {"count": n}),
+                        on_loading=lambda role, model: emit("loading", {"role": role, "model": model}),
+                        on_warning=lambda message: emit("warning", {"message": message}),
+                        log=timeline, place=f" ({i} of {len(videos)})" if len(videos) > 1 else "")
+                except pipeline.VideoError as exc:  # this video only: on to the next
+                    only = exc
+                    failed.append({"name": video.name, "message": str(exc).replace(str(video), video.name)})
+                    timeline(f"{video.name} could not be read and was skipped: {exc}")
+                    emit("video_failed", failed[-1])
+                    if self._cancel.is_set():
+                        raise Cancelled() from None
+                else:
+                    self.run = Path(sheet).parent
+                    emit("video_done", {"sheet": str(sheet)})
+                if timeline.file:
+                    logged = timeline
+            if len(failed) < len(videos):
+                last = "done", {"failed": failed}
+            elif len(videos) == 1:
+                last = "error", {"message": f"{only.kind}: {only}"}
+            else:
+                names = ", ".join(f["name"] for f in failed)
+                last = "error", {"message": f"None of the {len(videos)} videos could be read: {names}."}
         except Cancelled as c:
-            self.partial = c.partial
-            self.run = c.partial.base if c.partial else self.run
-            last = "cancelled", {"partial": c.partial is not None}
+            if c.partial and c.partial.results:  # else nothing to save, and Open still shows the latest run
+                self.partial, self.run = c.partial, c.partial.base
+            last = "cancelled", {"partial": self.partial is not None}
         except Exception as exc:  # surface failures loudly (HARD RULE #4)
             last = "error", {"message": f"{type(exc).__name__}: {exc}"}
+            timeline(f"Error: {last[1]['message']}")
         finally:
             try:
-                self._free()
+                try:
+                    if model := pipeline.loaded_model(cfg):  # _free stops the server
+                        (timeline if timeline.file else logged)(f"Unloading {model}")
+                finally:
+                    self._free()
             finally:
                 emit(*last)  # always: the front end waits for it
 

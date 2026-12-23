@@ -21,9 +21,9 @@ public sealed partial class ScanPage : UserControl
     public static readonly string[] Models = ["qwen3.5-9b", "qwen3-vl-8b", "glm-4.6v-flash"];
     static readonly Choice[] FrameSizes =
     [
-        new("Full size: slowest, about 2 s a frame per model", 0),
-        new("1024 px (recommended): about 2.7x faster; in tests every reading it changed was flagged", 1024),
-        new("768 px: fastest, about 3.4x faster; in tests 1 of the 3 readings it changed was not flagged", 768),
+        new("Full size: slowest, about 2 s/frame", 0),
+        new("1024 px (recommended): about 2.7x faster, with nearly identical readings", 1024),
+        new("768 px: about 3.4x faster, but slightly less reliable", 768),
     ];
     static readonly Choice[] Sampling = [new("Sharpest frame in each second", "laplacian"), new("First frame in each second", "first_frame")];
     static readonly Choice[] Filters =
@@ -108,10 +108,23 @@ public sealed partial class ScanPage : UserControl
                             .Select(p => new VideoFile(Path.GetFileName(p), p))];
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException) { }
+        // let go first, then pick the new list's own items: an open list otherwise keeps the old ones too and counts them twice
+        if (keep.Count > 0) Picked.SelectedItems.Clear();
         Picked.ItemsSource = files;
-        foreach (var f in keep.Where(files.Contains)) Picked.SelectedItems.Add(f);
-        Picked.Visibility = files.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        foreach (var f in keep) if (files.IndexOf(f) is >= 0 and var i) Picked.SelectedItems.Add(files[i]);
+        PickBox.Visibility = files.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        ShowPickCount();
     }
+
+    void ShowPickCount()
+    {
+        PickCount.Text = $"{Picked.SelectedItems.Count} of {Picked.Items.Count} video{(Picked.Items.Count == 1 ? "" : "s")} selected";
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(PickRow, PickCount.Text);
+    }
+
+    void PickChanged(object sender, SelectionChangedEventArgs e) => ShowPickCount();
+
+    void PickRowToggled(object sender, RoutedEventArgs e) => PickList.Visibility = PickRow.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
 
     void RefreshClicked(object sender, RoutedEventArgs e) => RefreshVideos();
 

@@ -10,10 +10,76 @@
         <ScrollViewer>
         <StackPanel Padding="24,16,24,16" Spacing="12">
             <TextBlock Text="Live progress" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+            <InfoBar x:Name="Problems" Severity="Warning" IsClosable="False" Title="Check these videos" />
             <Border Style="{StaticResource Card}">
                 <StackPanel Spacing="12">
                     <TextBlock x:Name="Status" Text="Nothing running. Start a scan first." TextWrapping="Wrap" />
-                    <ProgressBar x:Name="Bar" Maximum="1" AutomationProperties.Name="Progress of this stage" />
+                    <StackPanel x:Name="ProgressBox" Margin="-8,0" Visibility="Collapsed">
+                        <ToggleButton x:Name="ProgressRow" Style="{StaticResource FoldRow}" Checked="ProgressToggled" Unchecked="ProgressToggled">
+                            <TextBlock x:Name="ProgressTitle" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                            <ToggleButton.Tag>
+                                <!-- the bar starts 130 + 12 in, as the stage bars below do (24 indent + 106 + 12) -->
+                                <Grid Margin="0,4,0,0" ColumnSpacing="12" RowSpacing="2">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="130" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="90" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Text="Overall" />
+                                    <Grid Grid.Column="1" VerticalAlignment="Center">
+                                        <ProgressBar x:Name="OverallBar" Maximum="1" VerticalAlignment="Center" AutomationProperties.Name="Progress of this video" />
+                                        <Grid x:Name="Divider">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border Grid.Column="1" Width="2" Height="9" HorizontalAlignment="Left" Opacity="0.5" Background="{ThemeResource TextFillColorSecondaryBrush}" />
+                                        </Grid>
+                                    </Grid>
+                                    <TextBlock x:Name="Percent" Grid.Column="2" HorizontalAlignment="Right" />
+                                    <TextBlock x:Name="Times" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" Style="{StaticResource Quiet}" />
+                                </Grid>
+                            </ToggleButton.Tag>
+                        </ToggleButton>
+                        <Border x:Name="Stages" Style="{StaticResource FoldContent}" Visibility="Collapsed">
+                            <StackPanel Spacing="6">
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="106" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="90" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Pick frames" />
+                                    <ProgressBar x:Name="PickBar" Grid.Column="1" Maximum="1" VerticalAlignment="Center" AutomationProperties.Name="Picking frames" />
+                                    <TextBlock x:Name="PickDone" Grid.Column="2" HorizontalAlignment="Right" />
+                                </Grid>
+                                <Grid ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="106" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="90" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="First read" />
+                                    <ProgressBar x:Name="FirstBar" Grid.Column="1" Maximum="1" VerticalAlignment="Center" AutomationProperties.Name="First read" />
+                                    <TextBlock x:Name="FirstDone" Grid.Column="2" HorizontalAlignment="Right" />
+                                </Grid>
+                                <Grid x:Name="SecondRow" ColumnSpacing="12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="106" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="90" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="Second opinion" />
+                                    <ProgressBar x:Name="SecondBar" Grid.Column="1" Maximum="1" VerticalAlignment="Center" AutomationProperties.Name="Second opinion" />
+                                    <TextBlock x:Name="SecondDone" Grid.Column="2" HorizontalAlignment="Right" />
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />

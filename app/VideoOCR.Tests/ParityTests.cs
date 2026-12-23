@@ -162,7 +162,7 @@ public partial class WindowTests
         var texts = Texts(Get("TableBox"));
         CollectionAssert.IsSubsetOf(new[] { "t", "Reading", "Conf", "Flags" }, texts);
         Wait("the flags", () => Rows().Count == 4 && Rows().All(r => r.Contains("format_fail")));
-        Assert.MatchesRegex(@"^00:00\|\d+\.5\|0\.900\|.*format_fail", Rows()[0]);
+        Assert.MatchesRegex(@"^00:00\|\d+\.5\|0\.900\|.*format_fail", Rows()[0]); // the Live table keeps its own order
         Assert.AreEqual("4", Text("FlagCount"));
     }
 
@@ -210,7 +210,7 @@ public partial class WindowTests
 
     static readonly string[] Five =
     [
-        "00:00|24.0|0.990", "00:01|23.5|0.500|low_confidence|judge_disagree", "00:02|9.5|0.900", "00:03|??|N/A|format_fail", "00:04|missing|24.5|0.700",
+        "00:00|0.990|24.0", "00:01|0.500|low_confidence|judge_disagree|23.5", "00:02|0.900|9.5", "00:03|N/A|format_fail|??", "00:04|0.700|missing|24.5",
     ];
 
     [TestMethod]
@@ -227,7 +227,10 @@ public partial class WindowTests
         Assert.AreEqual("0 corrections (model readings are kept as read)", Text("CorrectionCount"));
         Flip("FlaggedOnly");
         WaitRows("all rows", Five);
-        CollectionAssert.IsSubsetOf(new[] { "t", "Frame", "Model reading", "Conf", "Flags", "Correction" }, Texts(_window));
+        string[] columns = ["t", "Conf", "Flags", "Frame", "Model reading", "Correction"];
+        var lefts = columns.Select(c => Named(c).Current.BoundingRectangle.Left).ToList();
+        CollectionAssert.AreEqual(lefts.Order().ToList(), lefts, "the columns, left to right");
+        Assert.IsNull(Look("ShowAllButton"));
 
         foreach (var (by, order) in new[] { ("Model reading", "21043"), ("Conf", "14203"), ("Flags", "13024") })
         {

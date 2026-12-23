@@ -268,7 +268,8 @@ def _run(files, picked, in_dir, *settings):
                hide, hide, hide, hide, start_on)
     else:
         rows, low = _live_rows(Path(sheet).parent)
-        yield (_dash(f"Done in {_fmt_hms(elapsed)}.", 1.0, len(rows), flagged, low),
+        unread = "".join(f" {f['name']} could not be read." for f in last[1]["failed"])
+        yield (_dash(f"Done in {_fmt_hms(elapsed)}.{unread}", 1.0, len(rows), flagged, low),
                gr.update(value=rows), console, hide, hide, hide, hide, start_on)
 
 

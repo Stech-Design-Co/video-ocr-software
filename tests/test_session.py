@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent / "modules"), str(HERE)]
 import pipeline  # noqa: E402
 import session  # noqa: E402
-from test_pipeline import Fake, make_video  # noqa: E402
+from test_pipeline import Fake, make_cut_video, make_video  # noqa: E402
 
 
 class ConfigTest(unittest.TestCase):
@@ -83,10 +83,94 @@ class SessionTest(unittest.TestCase):
         self.assertEqual({d["stage"] for e, d in got if e == "progress"}, {"sampling", "reading", "judging", "validating"})
         sheets = [Path(d["sheet"]) for e, d in got if e == "video_done"]
         self.assertTrue(len(sheets) == 2 and all(p.is_file() for p in sheets))
-        self.assertEqual((got[-1], self.s.run), (("done", {}), sheets[1].parent))
+        self.assertEqual((got[-1], self.s.run), (("done", {"failed": []}), sheets[1].parent))
+        # the flag count is per video: one "flagged" after each "video"
+        self.assertEqual([e for e, _ in got if e in ("video", "flagged", "video_done")],
+                         ["video", "flagged", "video_done"] * 2)
+        log = [d["line"][10:] for e, d in got if e == "log"]
+        self.assertIn("a.mp4 (1 of 2) started", log)
+        self.assertIn("b.mp4 (2 of 2) started", log)
+        self.assertIn("b.mp4 (2 of 2) started", (sheets[1].parent / "run.log").read_text(encoding="utf-8"))
         self.server.stop.assert_called_once()
         self.start()  # free again
         self.finish()
+
+    def test_an_unreadable_video_is_skipped_and_listed(self):
+        bad = self.tmp / "bad.mp4"
+        bad.write_bytes(b"not a video")
+        self.videos = [self.videos[0], bad, self.tmp / "gone.mp4", self.videos[1]]
+        self.start()
+        got = self.finish()
+        failed = got[-1][1]["failed"]
+        self.assertEqual((got[-1][0], [f["name"] for f in failed]), ("done", ["bad.mp4", "gone.mp4"]))
+        self.assertEqual(failed[1]["message"], "Video not found: gone.mp4")
+        self.assertEqual([d for e, d in got if e == "video_failed"], failed)
+        self.assertEqual(len([e for e, _ in got if e == "video_done"]), 2)
+        names = [e for e, d in got if e in ("video", "video_failed", "video_done")]
+        self.assertEqual(names, ["video", "video_done", "video", "video_failed", "video", "video_failed",
+                                 "video", "video_done"])
+        self.assertTrue(any("gone.mp4 could not be read and was skipped" in d["line"] for e, d in got if e == "log"))
+
+    def test_when_no_video_can_be_read_it_is_an_error(self):
+        self.videos = [self.tmp / "gone.mp4"]
+        self.start()
+        self.assertEqual(self.finish()[-1],
+                         ("error", {"message": f"FileNotFoundError: Video not found: {self.videos[0]}"}))
+        self.videos = [self.tmp / "gone.mp4", self.tmp / "also.mp4"]
+        self.start()
+        self.assertEqual(self.finish()[-1],
+                         ("error", {"message": "None of the 2 videos could be read: gone.mp4, also.mp4."}))
+        self.assertIsNone(self.s.run)
+
+    def test_cancel_after_a_failed_video_still_saves_and_run_stays_on_results(self):
+        self.videos.insert(0, self.tmp / "gone.mp4")
+        self.start(lambda e, d: self.s.cancel() if d.get("stage") == "reading" and d["current"] == 2 else None)
+        self.assertEqual(self.finish()[-1], ("cancelled", {"partial": True}))
+        partial = self.s.save_partial()
+        self.assertEqual(self.s.run, partial.parent)
+        self.start(lambda e, d: self.s.cancel() if e == "video" and d["i"] == 2 else None)  # nothing read
+        self.finish()
+        self.assertEqual(self.s.run, partial.parent)
+
+    def test_cancel_counts_when_the_video_cannot_be_read(self):
+        """Cancelled while a broken video was being opened: nothing else starts, and there is nothing to save."""
+        for videos in ([self.tmp / "gone.mp4", self.videos[0]], [self.videos[0], self.tmp / "gone.mp4"], [self.tmp / "gone.mp4"]):
+            with self.subTest(videos=[v.name for v in videos]):
+                self.videos = videos
+                self.start(lambda e, d: self.s.cancel() if e == "video" and d["name"] == "gone.mp4" else None)
+                got = self.finish()
+                self.assertEqual(got[-1], ("cancelled", {"partial": False}))
+                self.assertEqual([d["name"] for e, d in got if e == "video"][-1], "gone.mp4")
+                self.assertIsNone(self.s.save_partial())
+
+    def test_the_warning_for_a_cut_video_comes_before_video_done(self):
+        self.videos = [self.tmp / "cut.avi"]
+        make_cut_video(self.videos[0])
+        self.start()
+        got = [e for e, _ in self.finish()]
+        self.assertLess(got.index("flagged"), got.index("warning"))
+        self.assertLess(got.index("warning"), got.index("video_done"))
+        self.assertEqual(got[-1], "done")
+
+    def test_loading_and_unloading(self):
+        self.cfg.backend = "local"
+        self.videos.pop()
+        self.server.proc.poll.return_value = None
+
+        def make(cfg, role):  # as make_engine does: the server now holds that model
+            name = cfg.local_reader if role == "reader" else cfg.local_judge
+            self.server.model = pipeline.model_files(cfg.models_dir, name)[0]
+            return self.engines[role]
+
+        with mock.patch.object(pipeline, "make_engine", make):
+            self.start()
+            got = self.finish()
+        self.assertEqual([d for e, d in got if e == "loading"], [{"role": "reader", "model": "qwen3.5-9b"},
+                                                                 {"role": "judge", "model": "glm-4.6v-flash"}])
+        events = [e if e != "progress" else d["stage"] for e, d in got]
+        self.assertLess(events.index("loading"), events.index("sampling"))
+        self.assertEqual(got[-2][1]["line"][10:], "Unloading second opinion: glm-4.6v-flash")
+        self.assertTrue((self.s.run / "run.log").read_text(encoding="utf-8").endswith(got[-2][1]["line"] + "\n"))
 
     def test_cancel_drops_the_waiting_videos_and_can_save(self):
         self.start(lambda e, d: self.s.cancel() if d.get("stage") == "reading" and d["current"] == 2 else None)
@@ -145,7 +229,12 @@ class SessionTest(unittest.TestCase):
     def test_error_ends_the_scan_and_frees_the_server(self):
         self.engines["reader"] = Fake(die_after=1)
         self.start()
-        self.assertEqual(self.finish()[-1], ("error", {"message": "RuntimeError: killed"}))
+        got = self.finish()
+        self.assertEqual(got[-1], ("error", {"message": "RuntimeError: killed"}))
+        self.assertEqual(got[-2][1]["line"][10:], "Error: RuntimeError: killed")
+        self.assertEqual([d["name"] for e, d in got if e == "video"], ["a.mp4"])  # the queue stops
+        log = next((self.tmp / "out").glob("a_*/run.log")).read_text(encoding="utf-8")
+        self.assertTrue("Traceback" in log and "Error: RuntimeError: killed" in log, log)
         self.server.stop.assert_called_once()
 
     def test_the_last_event_comes_even_if_the_server_will_not_stop(self):

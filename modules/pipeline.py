@@ -17,6 +17,7 @@ import json
 import queue
 import re
 import shutil
+import struct
 import subprocess
 import threading
 import time
@@ -24,6 +25,7 @@ import traceback
 from collections import deque
 from collections.abc import Iterable
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
@@ -70,6 +72,50 @@ def make_engine(cfg: Config, role: str) -> ChatEngine:
                       api_key=cfg.api_key or None)
 
 
+_ROLES = {"reader": "reader", "judge": "second opinion"}  # as the timeline names them
+
+
+def _holds(cfg: Config, name: str) -> bool:
+    """Whether the bundled server is running with model `name` already loaded."""
+    s = _SERVER
+    return bool(s is not None and s.proc is not None and s.proc.poll() is None
+                and s.model == model_files(cfg.models_dir, name)[0])
+
+
+def loaded_model(cfg: Config) -> str | None:
+    """"reader: <id>" or "second opinion: <id>" for what the bundled server holds now, else None."""
+    if cfg.backend == "local":
+        for role, name in (("reader", cfg.local_reader), ("judge", cfg.local_judge)):
+            if _holds(cfg, name):
+                return f"{_ROLES[role]}: {name}"
+    return None
+
+
+def _ready(cfg: Config, role: str, engine: Engine | None, timeline, on_loading) -> tuple[Engine, bool]:
+    """The engine for `role`, made (loading its model) if none was passed in, and checked. Says so when a
+    local model has to load; the second value is whether one did."""
+    name = cfg.local_reader if role == "reader" else cfg.local_judge
+    loads = engine is None and cfg.backend == "local" and not _holds(cfg, name)
+    if loads:
+        other = "judge" if role == "reader" else "reader"
+        # The judge always follows the reader; the reader follows a judge only if the last video left it loaded.
+        swap = role == "judge" and name != cfg.local_reader or role == "reader" and _holds(cfg, cfg.local_judge)
+        verb = f"Unloading {_ROLES[other]}, loading" if swap else "Loading"
+        timeline(f"{verb} {_ROLES[role]}: {name}")
+        if on_loading is not None:
+            on_loading(role, name)
+    t0 = time.perf_counter()
+    if engine is None:
+        engine = make_engine(cfg, role)
+    # verify_model_available is ChatEngine-specific (not part of the Engine
+    # protocol), so guard with hasattr to keep other engines pluggable.
+    if hasattr(engine, "verify_model_available"):
+        engine.verify_model_available()
+    if loads:
+        timeline(f"{_ROLES[role].capitalize()} ready ({_took(time.perf_counter() - t0)})")
+    return engine, loads
+
+
 def _outputs_root(cfg: Config) -> Path:
     """Resolve the configured output root against the project root."""
     root = Path(cfg.outputs_dir)
@@ -102,6 +148,43 @@ def _fmt_hms(seconds: float) -> str:
     return f"{h:02d}:{m:02d}:{sec:06.3f}"
 
 
+def _took(seconds: float) -> str:
+    """A duration for the timeline: "10 s", "2:09", "1:02:05"."""
+    s = round(max(0.0, seconds))
+    if s < 60:
+        return f"{s} s"
+    return f"{s // 60}:{s % 60:02d}" if s < 3600 else f"{s // 3600}:{s % 3600 // 60:02d}:{s % 60:02d}"
+
+
+class Timeline:
+    """The scan's story, one "HH:MM:SS  text" line at a time: shown at once, and appended to a run's run.log.
+    Lines from before the run folder exists are held back and written when attach() names the file."""
+
+    def __init__(self, show=None) -> None:
+        self.show, self.file, self._held = show, None, []
+        self._lock = threading.Lock()  # sampling and reading both report
+
+    def __call__(self, text: str) -> None:
+        line = f"{datetime.now():%H:%M:%S}  {text}"
+        with self._lock:
+            if self.show is not None:
+                self.show(line)
+            self._held.append(line)
+            self._write()
+
+    def attach(self, file: Path) -> None:
+        with self._lock:
+            self.file = file
+            self._write()
+
+    def _write(self) -> None:
+        if self.file is None or not self._held:
+            return
+        with suppress(OSError), self.file.open("a", encoding="utf-8") as f:  # a lost log line must not end a scan
+            f.write("".join(line + "\n" for line in self._held))
+            self._held.clear()
+
+
 @dataclass
 class SampledFrame:
     second: float      # where the sample's window starts in the video, in seconds (whole numbers as int)
@@ -119,6 +202,14 @@ class PartialRun:
     judge_results: list[ReadResult] | None
     stage: str
     of: str = ""  # how many frames the whole video has: "97", or "about 97" when cancelled while sampling
+
+
+class VideoError(Exception):
+    """This video can't be read (not found, won't open, no frame rate, no frames): a queue skips it and goes
+    on. `kind` is the error type named in front of the message when it was the only video."""
+    def __init__(self, message: str, kind: str = "RuntimeError") -> None:
+        super().__init__(message)
+        self.kind = kind
 
 
 class Cancelled(Exception):
@@ -217,7 +308,7 @@ def intake(
     """
     video_path = Path(video_path)
     if not video_path.is_file():
-        raise FileNotFoundError(f"Video not found: {video_path}")
+        raise VideoError(f"Video not found: {video_path}", "FileNotFoundError")
     model = cfg.local_reader if cfg.backend == "local" else cfg.backend_model_id
     name = f"{video_path.stem}_{datetime.now():%Y%m%d-%H%M%S}_{_safe(model)}"
     if run_name and _safe(run_name):
@@ -268,9 +359,32 @@ def _sharpest(window, scorers: ThreadPoolExecutor) -> np.ndarray | None:
     return best
 
 
+def _mp4_seconds(path: str | Path) -> float | None:
+    """How long an mp4 or mov plays, from its header; None for other files. A trimmed clip can hold more frames
+    than it plays, and OpenCV counts them all."""
+    try:
+        with open(path, "rb") as f:
+            while len(head := f.read(8)) == 8:
+                (size, kind), used = struct.unpack(">I4s", head), 8
+                if size == 1:  # the real size follows, 64-bit
+                    size, used = struct.unpack(">Q", f.read(8))[0], 16
+                if kind == b"mvhd":
+                    layout = ">3x16xIQ" if f.read(1) == b"\1" else ">3x8xII"  # version 1 has 64-bit times
+                    scale, length = struct.unpack(layout, f.read(struct.calcsize(layout)))
+                    return length / scale
+                if kind == b"moov":
+                    continue  # its parts come next
+                if size < used:
+                    return None
+                f.seek(size - used, 1)
+    except (OSError, struct.error, ZeroDivisionError):
+        pass
+    return None
+
+
 def sample_frames(
     video_path: str | Path, cfg: Config, frames_dir: Path,
-    progress=None, cancel=None, sink=None, on_frame=None,
+    progress=None, cancel=None, sink=None, on_frame=None, on_short=None,
 ) -> list[SampledFrame]:
     """Sample one frame per window (1/samples_per_second), filter it, and save it.
 
@@ -281,17 +395,18 @@ def sample_frames(
     progress(stage, current, total). If a `cancel` Event is set, raise Cancelled
     at the next window boundary. `sink`, if given, is the list to append into (so
     a caller still holds the partial frames after a cancellation). `on_frame`, if
-    given, is called with each frame as soon as it is saved.
+    given, is called with each frame as soon as it is saved. `on_short(message)`, if
+    given, is called when clearly fewer frames came out than the file says it holds.
     """
     frames: list[SampledFrame] = sink if sink is not None else []
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
-        raise RuntimeError(f"Cannot open video: {video_path}")
+        raise VideoError(f"Cannot open video: {video_path}")
     scorers = ThreadPoolExecutor(8)
     try:
         fps = cap.get(cv2.CAP_PROP_FPS)
         if not fps or fps <= 0:
-            raise RuntimeError(f"Invalid FPS ({fps}) for video: {video_path}")
+            raise VideoError(f"Invalid FPS ({fps}) for video: {video_path}")
         window = max(1, int(round(fps / cfg.samples_per_second)))  # frames per sample
         est_total = max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) // window)
         # Seconds per sample. Windows are whole frames, so a rate that doesn't divide the frame rate (0.7,
@@ -303,14 +418,21 @@ def sample_frames(
         method = cfg.sampling_method
         if method not in ("laplacian", "first_frame"):
             raise ValueError(f"Unknown sampling method: {method!r}")
-        n = 0
+        n = decoded = 0
+
+        def grab():
+            nonlocal decoded
+            ok, frame = cap.read()
+            decoded += bool(ok)
+            return ok, frame
+
         # Walk the video one window at a time, keeping exactly one frame per window.
         # The final window may be short (partial trailing second) - still sampled.
         while True:
             if cancel is not None and cancel.is_set():
                 raise Cancelled()
             # read every frame in the window so capture stays positioned
-            shots = (fr for ok, fr in (cap.read() for _ in range(window)) if ok)
+            shots = (fr for ok, fr in (grab() for _ in range(window)) if ok)
             if method == "first_frame":
                 best_frame = next(shots, None)
                 for _ in shots:
@@ -334,6 +456,16 @@ def sample_frames(
                 on_frame(frames[-1])
             if progress is not None:
                 progress("sampling", n, est_total)
+        # OpenCV gives no error for a damaged file: it just stops early. Short means under 95% of the promised
+        # frames and two windows or more, so a slightly wrong count in a healthy file says nothing.
+        promised = cap.get(cv2.CAP_PROP_FRAME_COUNT)
+        if seconds := _mp4_seconds(video_path):
+            promised = min(promised, seconds * fps)
+        if on_short is not None and decoded and decoded < 0.95 * promised and promised - decoded >= 2 * window:
+            digits = 0 if promised / fps >= 10 else 1
+            on_short(f"Only {decoded / fps:.{digits}f} of about {promised / fps:.{digits}f} seconds could be read from "
+                     f"{Path(video_path).name}. The file may be damaged or cut short, or its stated length may be wrong: "
+                     "check that the last reading matches the end of the video. The readings that were made are kept.")
         return frames
     finally:
         scorers.shutdown()
@@ -429,12 +561,13 @@ def read_frames(
 
 
 def _sample_and_read(video_path, cfg, frames_dir, engine, frames, results, cache, progress, cancel, log,
-                     on_reading=None) -> None:
+                     timeline, short, on_reading=None) -> None:
     """Sample on a second thread and read each frame as soon as it is saved; fills `frames` and `results`."""
     saved: queue.SimpleQueue = queue.SimpleQueue()  # frames in order, then None
     stop = threading.Event()  # reading failed: no point in sampling on
     expected = 0
     t0 = time.perf_counter()
+    timeline("Picking frames and first read started")
 
     def hand_over(frame: SampledFrame) -> None:
         if stop.is_set():
@@ -450,8 +583,10 @@ def _sample_and_read(video_path, cfg, frames_dir, engine, frames, results, cache
     def sample() -> None:
         try:
             sample_frames(video_path, cfg, frames_dir, progress=sampled, cancel=cancel, sink=frames,
-                          on_frame=hand_over)
+                          on_frame=hand_over, on_short=short.append)
             log(f"sampling: {_fmt_hms(time.perf_counter() - t0)}  ({len(frames)} frames, read meanwhile)")
+            if frames:
+                timeline(f"Picking frames finished: {len(frames)} frames ({_took(time.perf_counter() - t0)})")
         finally:
             saved.put(None)
 
@@ -473,8 +608,9 @@ def _sample_and_read(video_path, cfg, frames_dir, engine, frames, results, cache
         finally:
             stop.set()
     if not frames:
-        raise RuntimeError(f"No frames sampled from video: {video_path}")
+        raise VideoError(f"No frames sampled from video: {video_path}")
     log(f"reading: {_fmt_hms(time.perf_counter() - t0)}")
+    timeline(f"First read finished: {len(results)} frames ({_took(time.perf_counter() - t0)})")
 
 
 # --------------------------------------------------------------------------
@@ -764,41 +900,46 @@ def process_video(
     cancel=None,
     run_name: str | None = None,
     on_reading=None,
+    on_loading=None,
+    on_warning=None,
+    place: str = "",
 ) -> Path:
     """Full pipeline: intake -> sample+filter, reading meanwhile -> validate -> Excel.
 
     Each stage is wall-clock timed; timing lines (humanized HH:MM:SS.mmm) are
-    appended to settings.txt and pushed to `log(line)` (the front-end console
-    pane). The back-end pass completes fully, then (if the judge is enabled) the
+    appended to settings.txt. The timeline (see Timeline; `place` is " (1 of 2)"
+    in a queue) goes to `log(line)`, the front-end console pane, and to run.log;
+    `log` may be a Timeline the caller goes on using. `on_loading(role, model)` is
+    called before a local model loads, `on_warning(message)` when the video is
+    done but something is doubtful. The back-end pass completes fully, then (if the judge is enabled) the
     judge pass runs as an independent second read pass. Validation flags readings
     and flagged frames are COPIED (never moved/altered) into flagged_frames/.
     Fails fast if a model is unavailable. If a `cancel` Event is set mid-run, the
     sample/read loops raise Cancelled (carrying a PartialRun) at the next frame
     boundary, which the caller may finalize via finalize_partial(). Each run gets a
     new folder (see intake), optionally tagged with `run_name`; its run.log holds the
-    log lines and any traceback. Reads are cached under the outputs root, so
+    timeline and any traceback. Reads are cached under the outputs root, so
     re-running a killed video re-reads only the missing frames.
     """
     video_path = Path(video_path)
+    started = time.perf_counter()
+    timeline = log if isinstance(log, Timeline) else Timeline(log)
     _check_writable(_outputs_root(cfg))
-    if engine is None:
-        engine = make_engine(cfg, "reader")
-    # verify_model_available is ChatEngine-specific (not part of the Engine
-    # protocol), so guard with hasattr to keep other engines pluggable.
-    if hasattr(engine, "verify_model_available"):
-        engine.verify_model_available()
+    timeline(f"{video_path.name}{place} started")
+    engine, _ = _ready(cfg, "reader", engine, timeline, on_loading)
 
     base, frames_dir, flagged_dir = intake(video_path, cfg, run_name)
     settings_path = base / "settings.txt"
     _write_settings_header(settings_path, video_path, cfg)
 
-    def _log(line: str) -> None:
-        """Append a timing/summary line to settings.txt, run.log and the live console."""
-        for path in (settings_path, base / "run.log"):
+    def _log(line: str, *also: Path) -> None:
+        """Append a timing/summary line to settings.txt (and to any other file given)."""
+        for path in (settings_path, *also):
             with path.open("a", encoding="utf-8") as f:
                 f.write(line + "\n")
-        if log is not None:
-            log(line)
+
+    timeline.attach(base / "run.log")
+    short: list[str] = []  # warnings from sampling, told once the video is done
 
     run_t0 = time.perf_counter()
     frames: list[SampledFrame] = []
@@ -810,7 +951,7 @@ def process_video(
     try:
         # --- sampling and reading (back-end pass), overlapped ---
         _sample_and_read(video_path, cfg, frames_dir, engine, frames, results, cache, progress, cancel, _log,
-                         on_reading)
+                         timeline, short, on_reading)
 
         # --- judging (separate model, after the back-end pass) ---
         if cfg.validation.enabled and cfg.validation.judge:
@@ -820,15 +961,15 @@ def process_video(
                 on_manual_swap()  # block until the user loads the judge model
                 if cancel is not None and cancel.is_set():  # cancelled instead: the judge may not be there
                     raise Cancelled()
-            if judge_engine is None:
-                judge_engine = make_engine(cfg, "judge")  # local: swaps the server to the judge
-            if hasattr(judge_engine, "verify_model_available"):
-                judge_engine.verify_model_available()
+            judge_engine, loaded = _ready(cfg, "judge", judge_engine, timeline, on_loading)  # local: swaps the server
+            if not loaded:
+                timeline("Second opinion started")
             t0 = time.perf_counter()
             read_frames(frames, judge_engine, progress=progress, stage="judging",
                         cancel=cancel, sink=judge_list, cache=cache)
             judge_results = judge_list
             _log(f"judging: {_fmt_hms(time.perf_counter() - t0)}")
+            timeline(f"Second opinion finished: {len(judge_list)} frames ({_took(time.perf_counter() - t0)})")
 
         # --- validation ---
         if progress is not None:
@@ -848,10 +989,16 @@ def process_video(
         if on_flagged is not None:
             on_flagged(flagged_n)
         _log(f"flagged: {flagged_n}")
+        timeline(f"Flagged: {flagged_n}")
+        for message in short:
+            timeline(f"Warning: {message}")
+            if on_warning is not None:
+                on_warning(message)
 
         out_path = base / f"{video_path.stem}.xlsx"
         write_excel(video_path.stem, frames, results, validations, out_path)
         _log(f"total: {_fmt_hms(time.perf_counter() - run_t0)}")
+        timeline(f"Spreadsheet saved, total {_took(time.perf_counter() - started)}")
         return out_path
     except Cancelled as c:
         of = f"about {c.expected}" if c.expected else str(len(frames) or "an unknown number of")
@@ -861,7 +1008,9 @@ def process_video(
             judge_results=(list(judge_list) if judge_list else None), stage=stage, of=of,
         )
         _log(f"CANCELLED during {stage} ({len(results)} of {of} frames read)")
+        during = "second opinion" if stage == "judging" else "first read"
+        timeline(f"Cancelled during {during} ({len(results)} of {of} frames read)")
         raise Cancelled(partial) from None
     except Exception:
-        _log(traceback.format_exc())
+        _log(traceback.format_exc(), base / "run.log")
         raise

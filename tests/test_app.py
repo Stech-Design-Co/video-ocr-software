@@ -64,13 +64,14 @@ class TestApp(unittest.TestCase):
             for e in (("video", {"name": "a.mp4", "i": 1, "n": 1}), ("log", {"line": "sampling: 1 s"}),
                       ("reading", {"t": 0, "frame": "f", "read": "24.0", "conf": 0.99}),  # not shown on this page
                       ("progress", {"stage": "reading", "current": 2, "total": 4}), ("flagged", {"count": 1}),
-                      ("video_done", {"sheet": "run/a.xlsx"}), ("done", {})):
+                      ("video_done", {"sheet": "run/a.xlsx"}), ("done", {"failed": [{"name": "b.mp4", "message": "x"}]})):
                 emit(*e)
         with mock.patch.object(app, "_build_config"), mock.patch.object(app, "SESSION", mock.Mock(start=start)), \
                 mock.patch.object(app, "_live_rows", return_value=([["00:00", "24.0", "0.990", ""]], "0.99")):
             last = list(app._run(["a.mp4"], [], ""))[-1]
         self.assertIn("Done in", last[0])
         self.assertIn('Flagged<b class="fl">1', last[0])
+        self.assertIn("b.mp4 could not be read.", last[0])
         self.assertEqual(last[2], "sampling: 1 s")
 
     def test_refresh_inputs_keeps_picks_that_still_exist(self):

@@ -91,17 +91,41 @@ public sealed partial class ReviewPage : UserControl
     }
 
     // --- a folder from anywhere ---
+    /// <summary>The folder on screen, as the path box shows it.</summary>
+    string Shown => AppSettings.PlainFolder(_folder ?? App.Window.OutputsDir);
+
     void ShowFolder(string? problem = null)
     {
-        FolderBox.Visibility = _folder is null ? Visibility.Collapsed : Visibility.Visible;
-        FolderText.Text = _folder is null ? "" : $"Showing the folder you opened: {_folder}";
+        BackToRunsButton.Visibility = _folder is null ? Visibility.Collapsed : Visibility.Visible;
+        if (problem is null) FolderPath.Text = Shown; // with a problem, what was typed stays to be put right
         FolderProblem.Text = problem ?? "";
         FolderProblem.Visibility = problem is null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     async void OpenFolderClicked(object sender, RoutedEventArgs e)
     {
-        if (await App.Window.PickFolderAsync(_folder ?? App.Window.OutputsDir) is not { } folder || !await MayLeaveAsync()) return;
+        if (await App.Window.PickFolderAsync(_folder ?? App.Window.OutputsDir) is { } folder) await OpenFolderAsync(folder);
+    }
+
+    /// <summary>Shows the results in `folder`; the output folder itself means going back to it. The setting stays.</summary>
+    async Task OpenFolderAsync(string folder)
+    {
+        if (!System.IO.Path.IsPathFullyQualified(folder))
+        {
+            ShowFolder($"Not a full folder path: {folder}");
+            return;
+        }
+        if (AppSettings.SameFolder(folder, App.Window.OutputsDir))
+        {
+            if (await LeaveFolderAsync()) await OpenAsync();
+            else ShowFolder();
+            return;
+        }
+        if (!await MayLeaveAsync())
+        {
+            ShowFolder();
+            return;
+        }
         try
         {
             var runs = await RunsAsync(folder);
@@ -109,10 +133,27 @@ public sealed partial class ReviewPage : UserControl
             ShowFolder();
             ShowRuns(runs, runs[0]);
         }
-        catch (EngineException x) // the page stays as it was
+        catch (EngineException x) // the results on screen stay
         {
             ShowFolder(x.Message);
         }
+    }
+
+    async void FolderKey(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Escape) ShowFolder();
+        if (e.Key != VirtualKey.Enter) return;
+        e.Handled = true;
+        var typed = AppSettings.CleanFolder(FolderPath.Text);
+        if (typed == "") ShowFolder();
+        else await OpenFolderAsync(AppSettings.PlainFolder(typed));
+    }
+
+    void FolderLeft(object sender, RoutedEventArgs e)
+    {
+        // the box's own menu (to paste) takes the focus too
+        if (FolderPath.ContextFlyout is { IsOpen: true } || FolderPath.SelectionFlyout is { IsOpen: true }) return;
+        ShowFolder();
     }
 
     /// <summary>Back to the runs of the output folder. False when unsaved corrections made the user stay.</summary>
@@ -157,6 +198,16 @@ public sealed partial class ReviewPage : UserControl
         var shown = ReviewOrder.Apply(_rows, FlaggedOnly.IsChecked == true, (string)SortBy.SelectedItem, Reverse.IsChecked == true);
         Table.ItemsSource = shown;
         CountText.Text = $"{shown.Count} of {_rows.Count} readings";
+        bool nothing = FlaggedOnly.IsChecked == true && _rows.Count > 0 && shown.Count == 0;
+        NothingFlagged.Visibility = nothing ? Visibility.Visible : Visibility.Collapsed;
+        TableCard.Visibility = PreviewPane.Visibility = nothing ? Visibility.Collapsed : Visibility.Visible; // no rows, no frames to enlarge
+        ShowAllButton.Content = _rows.Count == 1 ? "Show 1 reading" : $"Show all {_rows.Count} readings";
+    }
+
+    void ShowAllClicked(object sender, RoutedEventArgs e)
+    {
+        FlaggedOnly.IsChecked = false;
+        ShowTable();
     }
 
     void ShowCorrectionCount() => CorrectionCount.Text = $"{Typed().Count} corrections (model readings are kept as read)";
@@ -264,15 +315,17 @@ public sealed partial class ReviewPage : UserControl
     void CorrectionKey(object sender, KeyRoutedEventArgs e)
     {
         SelectOnce((TextBox)sender);
-        if (e.Key != VirtualKey.Enter) return;
-        e.Handled = true;
-        FocusNext((ReviewRow)((FrameworkElement)sender).DataContext);
+        int step = e.Key switch { VirtualKey.Enter or VirtualKey.Down => 1, VirtualKey.Up => -1, _ => 0 };
+        if (step == 0) return;
+        e.Handled = true; // also at the ends, where nothing moves
+        FocusRow((ReviewRow)((FrameworkElement)sender).DataContext, step);
     }
 
-    void FocusNext(ReviewRow row)
+    /// <summary>The correction box `step` rows from this one, as the table shows them.</summary>
+    void FocusRow(ReviewRow row, int step)
     {
-        int next = Table.Items.IndexOf(row) + 1;
-        if (next >= Table.Items.Count) return;
+        int next = Table.Items.IndexOf(row) + step;
+        if (next < 0 || next >= Table.Items.Count) return;
         Table.ScrollIntoView(Table.Items[next]);
         Table.UpdateLayout();
         if (Table.ContainerFromIndex(next) is { } container && Find<TextBox>(container) is { } box) box.Focus(FocusState.Keyboard);

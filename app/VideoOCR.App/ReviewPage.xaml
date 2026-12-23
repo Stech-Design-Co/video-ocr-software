@@ -8,17 +8,17 @@
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
         <StackPanel Spacing="6">
-            <Grid>
-                <TextBlock Text="Review results" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
-                <Button x:Name="OpenFolderButton" Content="Open a results folder…" HorizontalAlignment="Right" Click="OpenFolderClicked" />
-            </Grid>
-            <Grid x:Name="FolderBox" ColumnSpacing="12" Visibility="Collapsed">
+            <TextBlock Text="Review results" Style="{StaticResource TitleTextBlockStyle}" AutomationProperties.HeadingLevel="Level1" />
+            <Grid ColumnSpacing="8">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
-                <TextBlock x:Name="FolderText" TextWrapping="Wrap" VerticalAlignment="Center" />
-                <Button x:Name="BackToRunsButton" Grid.Column="1" Content="Back to my output folder" Click="BackToRunsClicked" />
+                <Button x:Name="OpenFolderButton" Content="Open a results folder…" Click="OpenFolderClicked" />
+                <Button x:Name="BackToRunsButton" Grid.Column="1" Content="Back to my output folder" Visibility="Collapsed" Click="BackToRunsClicked" />
+                <TextBox x:Name="FolderPath" Grid.Column="2" PlaceholderText="Paste a results folder path and press Enter" IsSpellCheckEnabled="False"
+                         AutomationProperties.Name="Results folder" KeyDown="FolderKey" LostFocus="FolderLeft" />
             </Grid>
             <TextBlock x:Name="FolderProblem" Foreground="{ThemeResource StopBrush}" TextWrapping="Wrap" Visibility="Collapsed" AutomationProperties.LiveSetting="Assertive" />
         </StackPanel>
@@ -67,31 +67,31 @@
                 <TextBlock x:Name="CorrectionCount" Grid.Column="1" />
                 <TextBlock x:Name="Message" Grid.Column="2" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
             </Grid>
-            <Grid Grid.Row="2" ColumnSpacing="16">
+            <Grid Grid.Row="2" ColumnSpacing="12">
                 <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="3*" MinWidth="640" />
-                    <ColumnDefinition Width="*" MinWidth="220" />
+                    <ColumnDefinition Width="3*" MinWidth="580" />
+                    <ColumnDefinition Width="*" MinWidth="110" />
                 </Grid.ColumnDefinitions>
-                <Border Style="{StaticResource Card}" Padding="0">
+                <Border x:Name="TableCard" Style="{StaticResource Card}" Padding="0">
                     <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
-                        <Grid Padding="12,8,24,8" ColumnSpacing="12" BorderBrush="{ThemeResource LineBrush}" BorderThickness="0,0,0,1">
+                        <Grid Padding="12,8,20,8" ColumnSpacing="6" BorderBrush="{ThemeResource LineBrush}" BorderThickness="0,0,0,1">
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="72" />
-                                <ColumnDefinition Width="118" />
-                                <ColumnDefinition Width="110" />
-                                <ColumnDefinition Width="52" />
+                                <ColumnDefinition Width="62" />
+                                <ColumnDefinition Width="44" />
                                 <ColumnDefinition Width="*" />
-                                <ColumnDefinition Width="130" />
+                                <ColumnDefinition Width="116" />
+                                <ColumnDefinition Width="92" />
+                                <ColumnDefinition Width="100" />
                             </Grid.ColumnDefinitions>
                             <TextBlock Text="t" />
-                            <TextBlock Grid.Column="1" Text="Frame" />
-                            <TextBlock Grid.Column="2" Text="Model reading" />
-                            <TextBlock Grid.Column="3" Text="Conf" />
-                            <TextBlock Grid.Column="4" Text="Flags" />
+                            <TextBlock Grid.Column="1" Text="Conf" />
+                            <TextBlock Grid.Column="2" Text="Flags" />
+                            <TextBlock Grid.Column="3" Text="Frame" />
+                            <TextBlock Grid.Column="4" Text="Model reading" />
                             <TextBlock Grid.Column="5" Text="Correction" />
                         </Grid>
                         <ListView x:Name="Table" Grid.Row="1" SelectionMode="None" ContainerContentChanging="RowShown"
@@ -99,32 +99,24 @@
                             <ListView.ItemContainerStyle>
                                 <Style TargetType="ListViewItem" BasedOn="{StaticResource DefaultListViewItemStyle}">
                                     <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-                                    <Setter Property="Padding" Value="12,4,24,4" />
+                                    <Setter Property="Padding" Value="12,4,20,4" />
                                     <Setter Property="IsTabStop" Value="False" />
                                 </Style>
                             </ListView.ItemContainerStyle>
                             <ListView.ItemTemplate>
                                 <DataTemplate x:DataType="local:ReviewRow">
-                                    <Grid ColumnSpacing="12" MinHeight="66">
+                                    <Grid ColumnSpacing="6" MinHeight="66">
                                         <Grid.ColumnDefinitions>
-                                            <ColumnDefinition Width="72" />
-                                            <ColumnDefinition Width="118" />
-                                            <ColumnDefinition Width="110" />
-                                            <ColumnDefinition Width="52" />
+                                            <ColumnDefinition Width="62" />
+                                            <ColumnDefinition Width="44" />
                                             <ColumnDefinition Width="*" />
-                                            <ColumnDefinition Width="130" />
+                                            <ColumnDefinition Width="116" />
+                                            <ColumnDefinition Width="92" />
+                                            <ColumnDefinition Width="100" />
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="{x:Bind TimeLabel}" VerticalAlignment="Center" />
-                                        <Button Grid.Column="1" Padding="3" Background="Transparent" BorderThickness="0" Click="FrameClicked"
-                                                AutomationProperties.Name="{x:Bind FrameHint}">
-                                            <Grid>
-                                                <Image Source="{x:Bind Thumbnail, Mode=OneWay}" Width="110" />
-                                                <TextBlock Text="missing" Foreground="{ThemeResource StopBrush}" Visibility="{x:Bind MissingMark, Mode=OneWay}" />
-                                            </Grid>
-                                        </Button>
-                                        <TextBlock Grid.Column="2" Text="{x:Bind Text}" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="3" Text="{x:Bind ConfidenceLabel}" VerticalAlignment="Center" />
-                                        <ItemsControl Grid.Column="4" ItemsSource="{x:Bind Flags}" VerticalAlignment="Center" IsTabStop="False">
+                                        <TextBlock Grid.Column="1" Text="{x:Bind ConfidenceLabel}" VerticalAlignment="Center" />
+                                        <ItemsControl Grid.Column="2" ItemsSource="{x:Bind Flags}" VerticalAlignment="Center" IsTabStop="False">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:DataType="x:String">
                                                     <Border BorderBrush="{ThemeResource FlagBrush}" BorderThickness="1" CornerRadius="4" Padding="6,0,6,1" Margin="0,1,0,1" HorizontalAlignment="Left">
@@ -133,6 +125,14 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
+                                        <Button Grid.Column="3" Padding="3" Background="Transparent" BorderThickness="0" Click="FrameClicked"
+                                                AutomationProperties.Name="{x:Bind FrameHint}">
+                                            <Grid>
+                                                <Image Source="{x:Bind Thumbnail, Mode=OneWay}" Width="110" />
+                                                <TextBlock Text="missing" Foreground="{ThemeResource StopBrush}" Visibility="{x:Bind MissingMark, Mode=OneWay}" />
+                                            </Grid>
+                                        </Button>
+                                        <TextBlock Grid.Column="4" Text="{x:Bind Text}" FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center" />
                                         <TextBox Grid.Column="5" Text="{x:Bind Correction, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                  FontSize="26" FontWeight="SemiBold" VerticalAlignment="Center" IsSpellCheckEnabled="False"
                                                  AutomationProperties.Name="{x:Bind CorrectionHint}"
@@ -143,7 +143,11 @@
                         </ListView>
                     </Grid>
                 </Border>
-                <ScrollViewer Grid.Column="1">
+                <StackPanel x:Name="NothingFlagged" Grid.ColumnSpan="2" VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="12" Visibility="Collapsed">
+                    <TextBlock Text="Nothing was flagged in this run." HorizontalAlignment="Center" TextWrapping="Wrap" />
+                    <Button x:Name="ShowAllButton" HorizontalAlignment="Center" Style="{StaticResource AccentButtonStyle}" Click="ShowAllClicked" />
+                </StackPanel>
+                <ScrollViewer x:Name="PreviewPane" Grid.Column="1">
                     <StackPanel Spacing="8">
                         <TextBlock x:Name="PreviewText" TextWrapping="Wrap" />
                         <Image x:Name="Preview" Stretch="Uniform" HorizontalAlignment="Left" />

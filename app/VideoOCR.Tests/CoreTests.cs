@@ -127,11 +127,62 @@ public class CoreTests
         Assert.AreEqual("Outputs", AppSettings.Load(file).OutputsDir, "broken file");
         File.WriteAllText(file, """{"outputs_dir": null}""");
         Assert.AreEqual("Outputs", AppSettings.Load(file).OutputsDir, "a null");
+        File.WriteAllText(file, """{"theme": "light", "live_open": false}"""); // written before the progress row
+        Assert.AreEqual(("light", false, true), (AppSettings.Load(file).Theme, AppSettings.Load(file).LiveOpen, AppSettings.Load(file).ProgressOpen));
         new AppSettings { InputDir = @"D:\é", Theme = "light", LiveOpen = false }.Save(file);
-        CollectionAssert.AreEquivalent(new[] { "input_dir", "outputs_dir", "models_dir", "theme", "live_open" },
+        CollectionAssert.AreEquivalent(new[] { "input_dir", "outputs_dir", "models_dir", "theme", "live_open", "progress_open" },
             JsonNode.Parse(File.ReadAllText(file))!.AsObject().Select(p => p.Key).ToArray());
         Assert.AreEqual((@"D:\é", "light", false), (AppSettings.Load(file).InputDir, AppSettings.Load(file).Theme, AppSettings.Load(file).LiveOpen));
     }
+
+    [TestMethod]
+    public void OneFolderHoweverItIsWritten()
+    {
+        Assert.AreEqual(@"D:\a\b", AppSettings.PlainFolder(@"\\?\D:\a\b"));
+        Assert.AreEqual(@"\\server\share\a", AppSettings.PlainFolder(@"\\?\UNC\server\share\a"));
+        Assert.AreEqual(@"D:\a", AppSettings.PlainFolder(@"D:\a"));
+        Assert.IsTrue(AppSettings.SameFolder(@"D:\Lab\Outputs\", @"\\?\d:\lab\x\..\outputs"));
+        Assert.IsFalse(AppSettings.SameFolder(@"D:\Lab\Outputs", @"D:\Lab\Outputs2"));
+    }
+
+    [TestMethod]
+    public void ProgressArithmetic()
+    {
+        Assert.AreEqual(0.25, ScanProgress.Overall(0.5, 0, secondOpinion: true));
+        Assert.AreEqual(0.75, ScanProgress.Overall(1, 0.5, secondOpinion: true));
+        Assert.AreEqual(0.5, ScanProgress.Overall(0.5, 0, secondOpinion: false));
+        Assert.AreEqual((0.0, 1.0), (ScanProgress.Fraction(3, 0), ScanProgress.Fraction(98, 97)));
+        Assert.AreEqual((99, 100, 0), (ScanProgress.Percent(0.999), ScanProgress.Percent(1), ScanProgress.Percent(0)));
+
+        var pace = new Pace();
+        pace.Add(1, 30); // the model load before the first reading does not count
+        for (int i = 2; i <= 4; i++) pace.Add(i, 30 + 2 * (i - 1));
+        Assert.IsNull(pace.PerFrame, "too few frames to say");
+        pace.Add(5, 38);
+        Assert.AreEqual(2.0, pace.PerFrame);
+
+        var cached = new Pace(); // from the cache: all in the same instant, then real reads
+        for (int i = 1; i <= 100; i++) cached.Add(i, 1);
+        Assert.AreEqual(0.0, cached.PerFrame);
+        cached.Add(101, 3);
+        Assert.AreEqual(2.0, cached.PerFrame, "the first real read already counts alone");
+        for (int i = 102; i <= 140; i++) cached.Add(i, 1 + 2 * (i - 100));
+        Assert.AreEqual(2.0, cached.PerFrame, "only the latest readings count");
+    }
+
+    [TestMethod]
+    [DataRow(null, "")]
+    [DataRow(0.0, "Less than a minute left")]
+    [DataRow(59.0, "Less than a minute left")]
+    [DataRow(61.0, "About 1 min left")]
+    [DataRow(125.0, "About 2 min left")]
+    [DataRow(3590.0, "About 1 h left")]
+    [DataRow(3900.0, "About 1 h 5 min left")]
+    [DataRow(-1.0, "")]
+    [DataRow(1e9, "")]
+    [DataRow(double.NaN, "")]
+    [DataRow(double.PositiveInfinity, "")]
+    public void TimeLeftWording(double? seconds, string want) => Assert.AreEqual(want, ScanProgress.TimeLeft(seconds));
 
     [TestMethod]
     public void OneModelCannotCheckItself()

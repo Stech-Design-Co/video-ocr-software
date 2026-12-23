@@ -37,7 +37,15 @@
                             </StackPanel>
                         </Border>
                         <TextBlock Text="Or pick from your input folder" />
-                        <ListView x:Name="Picked" SelectionMode="Multiple" MaxHeight="190" DisplayMemberPath="Name" AutomationProperties.Name="Videos in your input folder" />
+                        <StackPanel x:Name="PickBox" Margin="-8,0" Visibility="Collapsed">
+                            <ToggleButton x:Name="PickRow" Style="{StaticResource FoldRow}" Checked="PickRowToggled" Unchecked="PickRowToggled">
+                                <TextBlock x:Name="PickCount" />
+                            </ToggleButton>
+                            <Border x:Name="PickList" Style="{StaticResource FoldContent}" Visibility="Collapsed">
+                                <ListView x:Name="Picked" SelectionMode="Multiple" MaxHeight="190" DisplayMemberPath="Name" SelectionChanged="PickChanged"
+                                          AutomationProperties.Name="Videos in your input folder" />
+                            </Border>
+                        </StackPanel>
                         <TextBlock x:Name="PickedNote" Style="{StaticResource Quiet}" Text="The folder is set under Settings. The list updates when you open this page." />
                         <Button x:Name="RefreshButton" Click="RefreshClicked" AutomationProperties.Name="Refresh list">
                             <StackPanel Orientation="Horizontal" Spacing="8">
@@ -74,7 +82,7 @@
                 <Border Style="{StaticResource Card}">
                     <StackPanel Spacing="4">
                         <RadioButtons x:Name="FrameSize" Header="Shrink each frame before the models read it" />
-                        <TextBlock Style="{StaticResource Quiet}" Text="Smaller is faster. In tests on 1,915 frames, 1024 and 768 each changed 3 readings: two by 0.2, and one by 1.0 where the decimal point was unreadable." />
+                        <TextBlock Style="{StaticResource Quiet}" Text="Smaller is faster, but at the smallest size a wrong reading is more likely to go unflagged." />
                     </StackPanel>
                 </Border>
 
