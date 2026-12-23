@@ -119,6 +119,10 @@ class PipelineTests(unittest.TestCase):
             self.assertIs(pipeline._sharpest(iter(flat), ex), flat[0])  # a tie: the first
             self.assertIs(pipeline._sharpest(iter([mixed]), ex), mixed)
             self.assertIsNone(pipeline._sharpest(iter([]), ex))
+            # a blinking display in a clean recording: the dark frames are all alike, the lit ones carry some noise
+            rng = np.random.default_rng(0)
+            lit = [cv2.add(new[0], rng.normal(0, 3, new[0].shape), dtype=cv2.CV_8U) for _ in range(8)]
+            self.assertTrue(any(pipeline._sharpest(iter([np.zeros_like(mixed)] * 7 + lit), ex) is f for f in lit))
         want = cv2.Laplacian(cv2.cvtColor(mixed, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var()
         self.assertAlmostEqual(pipeline._sharpness(mixed) / want, 1, places=12)
 
