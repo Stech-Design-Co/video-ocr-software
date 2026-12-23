@@ -465,6 +465,29 @@ class PipelineTests(unittest.TestCase):
         self.assertIn("killed", log)
 
 
+class CheckGpuTest(unittest.TestCase):
+    """What Check GPU answers when the app runs its own models: nothing about LM Studio."""
+
+    def answer(self, utils, make=None, read=None):
+        engine = mock.Mock()
+        if read:
+            engine.read.side_effect = read
+        else:
+            engine.read.side_effect = lambda img: time.sleep(0.1)  # long enough for the GPU poll
+        smi = mock.Mock(side_effect=lambda: utils and [(100, utils, "NVIDIA Test")])
+        with mock.patch.object(pipeline, "_nvidia_smi_query", smi), \
+                mock.patch.object(pipeline, "make_engine", side_effect=make, return_value=engine):
+            return pipeline.check_gpu(Config())
+
+    def test_every_answer(self):
+        answers = {"in use": self.answer(80), "NOT on dGPU": self.answer(1), "nvidia-smi unavailable": self.answer(None),
+                   "could not be reached: no model": self.answer(80, make=RuntimeError("no model")),
+                   "Probe read failed: broke": self.answer(80, read=RuntimeError("broke"))}
+        for want, got in answers.items():
+            self.assertIn(want, got)
+            self.assertNotRegex(got, "(?i)lm ?studio")
+
+
 if __name__ == "__main__":
     unittest.main()
 
