@@ -103,16 +103,24 @@ class PipelineTests(unittest.TestCase):
             out.mkdir()
             self.assertEqual([f.second for f in pipeline.sample_frames(self.tmp / "v.mp4", self.cfg, out)][:3], want, fps)
 
-    def test_picks_the_sharpest_frame_of_each_second(self):
-        rng = np.random.default_rng(0)
-        shots = [np.full((48, 64, 3), 90, np.uint8) for _ in range(40)]
-        shots[23] = rng.integers(0, 255, (48, 64, 3), np.uint8)
+    def test_picks_the_sharpest_steady_frame_of_each_second(self):
+        def shot(text, blur):
+            im = np.full((96, 160, 3), 60, np.uint8)
+            cv2.putText(im, text, (10, 65), cv2.FONT_HERSHEY_SIMPLEX, 1.6, (255, 255, 255), 3)
+            return cv2.GaussianBlur(im, (0, 0), blur)
+
+        old, new = [shot("24.9", 2) for _ in range(8)], [shot("25.1", 1) for _ in range(8)]
+        mixed = cv2.addWeighted(shot("24.9", 0.5), 0.6, shot("25.1", 0.5), 0.6, 0)  # the sharpest of all
+        self.assertGreater(pipeline._sharpness(mixed), pipeline._sharpness(new[0]))
+        flat = [np.full((48, 64, 3), 90, np.uint8) for _ in range(20)]
         with pipeline.ThreadPoolExecutor(4) as ex:
-            self.assertIs(pipeline._sharpest(iter(shots), ex), shots[23])
-            self.assertIs(pipeline._sharpest(iter(shots[:20]), ex), shots[0])  # a tie: the first
+            self.assertIs(pipeline._sharpest(iter([*old, mixed, *new]), ex), new[1])  # not mixed, nor the one after
+            self.assertIs(pipeline._sharpest(iter(old), ex), old[0])
+            self.assertIs(pipeline._sharpest(iter(flat), ex), flat[0])  # a tie: the first
+            self.assertIs(pipeline._sharpest(iter([mixed]), ex), mixed)
             self.assertIsNone(pipeline._sharpest(iter([]), ex))
-        want = cv2.Laplacian(cv2.cvtColor(shots[23], cv2.COLOR_BGR2GRAY), cv2.CV_64F).var()
-        self.assertAlmostEqual(pipeline._sharpness(shots[23]) / want, 1, places=12)
+        want = cv2.Laplacian(cv2.cvtColor(mixed, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var()
+        self.assertAlmostEqual(pipeline._sharpness(mixed) / want, 1, places=12)
 
     def test_cache_hit_skips_engine(self):
         e1, e2 = Fake(), Fake()
