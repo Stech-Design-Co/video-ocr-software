@@ -318,6 +318,28 @@ class PipelineTests(unittest.TestCase):
                 out = self.run_video(e)
                 self.assertEqual((out.name, load_workbook(out).active.max_row), (f"{name}.xlsx", 5))
 
+    def test_a_very_long_video_name(self):
+        self.video = (self.tmp / f"{'n' * 230}.mp4").resolve()
+        make_video(self.tmp / "plain.mp4")
+        (self.tmp / "plain.mp4").replace(self.video)
+        self.assertEqual(self.run_video(Fake()).name, f"{'n' * 100}.xlsx")
+
+    def test_excel_accepts_the_sheet_name(self):
+        for name, want in (("'a'", "a"), ("it's", "it's"), ("''", "video"), ("b" * 30 + "'c", "b" * 30)):
+            out = pipeline.write_excel(name, [], [], [], self.tmp / "s.xlsx")
+            self.assertEqual(load_workbook(out).active.title, want)
+
+    def test_a_sound_only_file_is_refused_not_waited_for(self):
+        import wave
+        sound = self.tmp / "sound.mp4"
+        with wave.open(str(sound), "wb") as w:
+            w.setparams((1, 2, 8000, 0, "NONE", ""))
+            w.writeframes(bytes(32000))
+        with mock.patch.object(cv2, "VideoCapture", wraps=cv2.VideoCapture) as opened, \
+                self.assertRaisesRegex(pipeline.VideoError, "Cannot open video"):
+            pipeline.sample_frames(sound, self.cfg, self.tmp)
+        self.assertEqual(opened.call_args.args[1:], (cv2.CAP_FFMPEG,))  # no other reader gets to try
+
     def timeline(self, lines):
         """The texts of timeline lines, durations blanked; every line starts with the clock time."""
         for line in lines:

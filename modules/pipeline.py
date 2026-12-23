@@ -291,6 +291,11 @@ def apply_filter(img: np.ndarray, filter_name: str, p: FilterParams) -> np.ndarr
 # --------------------------------------------------------------------------
 # Intake
 # --------------------------------------------------------------------------
+def _short(stem: str) -> str:
+    """A video's name for its run folder and spreadsheet: Windows allows 255 characters, with the time and model."""
+    return stem[:100]
+
+
 def _safe(text: str) -> str:
     """Make text safe to use in a folder name."""
     return re.sub(r"[^A-Za-z0-9._-]+", "-", text).strip("-")
@@ -310,7 +315,7 @@ def intake(
     if not video_path.is_file():
         raise VideoError(f"Video not found: {video_path}", "FileNotFoundError")
     model = cfg.local_reader if cfg.backend == "local" else cfg.backend_model_id
-    name = f"{video_path.stem}_{datetime.now():%Y%m%d-%H%M%S}_{_safe(model)}"
+    name = f"{_short(video_path.stem)}_{datetime.now():%Y%m%d-%H%M%S}_{_safe(model)}"
     if run_name and _safe(run_name):
         name += f"_{_safe(run_name)}"
     root = _outputs_root(cfg)
@@ -399,7 +404,8 @@ def sample_frames(
     given, is called when clearly fewer frames came out than the file says it holds.
     """
     frames: list[SampledFrame] = sink if sink is not None else []
-    cap = cv2.VideoCapture(str(video_path))
+    # FFmpeg only: when it finds no video, OpenCV would try Windows' own reader, which hangs on a sound-only file
+    cap = cv2.VideoCapture(str(video_path), cv2.CAP_FFMPEG)
     if not cap.isOpened():
         raise VideoError(f"Cannot open video: {video_path}")
     scorers = ThreadPoolExecutor(8)
@@ -659,7 +665,7 @@ def write_excel(
     """
     wb = Workbook()
     ws = wb.active
-    ws.title = re.sub(r"[\[\]]", "_", video_name)[:31]  # Excel: no brackets, 31 characters at most
+    ws.title = re.sub(r"[\[\]]", "_", video_name)[:31].strip("'") or "video"  # Excel: no brackets, 31 characters, no ' at the ends
     ws.append(EXCEL_HEADERS)
     for c in ws[1]:
         c.font, c.fill = Font(bold=True), _HEAD_FILL
@@ -995,7 +1001,7 @@ def process_video(
             if on_warning is not None:
                 on_warning(message)
 
-        out_path = base / f"{video_path.stem}.xlsx"
+        out_path = base / f"{_short(video_path.stem)}.xlsx"
         write_excel(video_path.stem, frames, results, validations, out_path)
         _log(f"total: {_fmt_hms(time.perf_counter() - run_t0)}")
         timeline(f"Spreadsheet saved, total {_took(time.perf_counter() - started)}")
