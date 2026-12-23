@@ -53,5 +53,6 @@ Python tests, `tools/scorer.py` and the C# tests pass; `compare_runs.py` says a 
 on the packed app, by itself on the GPU.
 
 ## Still open (2026-12-22)
-- Real scan on the packed app: compare the new runs with v9.5.9 (`tools/compare_runs.py`), then the owner's own try.
-- At narrow window widths the hint beside the Review table may be clipped: look at it on the packed app.
+- Real scan on the packed app (2 videos): "Same" as v9.5.9 for both. Left: the owner's own try.
+- Review at narrow widths: right at 1000 px, but at 900 px the hint and the enlarged frame are cut off (the table keeps
+  580 px). Not changed: a minimum window width would stop half-screen snapping on a 1920 px screen. Owner's call.
