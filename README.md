@@ -19,8 +19,9 @@ Versions are git tags named `v[major].[minor].[patch]`, with an optional `-alpha
 
 | Version | Status | Notes |
 |---|---|---|
+| `v10.0.0` | Current | Native Windows app on the v9.5.9 reading engine; see the [changelog](./docs/changelog.md). |
 | `v9.5.9` | Pre-release | Faster scans and fixes; see the [changelog](./docs/changelog.md). |
-| `v9.5.6` | Current | Bundled model runner; Qwen3.5-9B reader + GLM-4.6V-Flash second opinion; own app window. |
+| `v9.5.6` | Superseded | Bundled model runner; Qwen3.5-9B reader + GLM-4.6V-Flash second opinion; own app window. |
 | `v9.0.0` | Superseded | Qwen3-VL-4B reader + MiniCPM-V judge, served via LM Studio; Gradio front-end. |
 
 ## Shared design principles

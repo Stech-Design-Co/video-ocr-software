@@ -5,6 +5,21 @@ the record of things that are done. One entry per meaningful change, dated.
 
 ---
 
+## 2026-12-22 — v10.0.0: a native Windows app
+
+The window is now a real Windows app (WinUI 3) instead of a web page in Edge. The reading engine is the one from v9.5.9:
+the videos scanned with both gave the same readings, flags and saved frames, at the same speed.
+
+- **Scan a video:** pick several videos from a list that folds away; they are scanned in the order picked.
+- **Live progress:** overall progress with time elapsed and left, a bar for each step, and messages while a model
+  loads. Readings appear as they are read. The run log gives the time each step and model started and finished.
+- **Review results:** open a results folder from anywhere, or paste its path. Up and Down move between corrections.
+  Says so when nothing was flagged.
+- **Asks before losing work:** closing during a scan or download, or leaving a run with unsaved corrections.
+- **Unreadable videos** in a queue are skipped and named at the end; the queue used to stop there. A video that breaks
+  off early keeps its readings and gives a warning.
+- **Model downloads** show real progress. The reader and the second opinion can't be the same model.
+
 ## 2026-12-22 — v9.5.9: faster scans, and fixes (pre-release)
 
 Speed, measured on one laptop (RTX 5070 Ti Laptop, 12 GB) with the default models. "Before" already

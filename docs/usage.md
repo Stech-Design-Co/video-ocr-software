@@ -1,4 +1,4 @@
-# Video OCR — v9.5.9
+# Video OCR — v10.0.0
 
 Reads a digital numeric display from video footage using a local vision-language model, flags doubtful readings, and exports one spreadsheet per video. Runs on-device and offline: the app ships with its own model server, so nothing else needs installing. A remote OpenAI-compatible server (LM Studio, or a hosted API with a key) can be used instead.
 
@@ -32,26 +32,25 @@ The aforementioned task was to go through videos second-by-second and record the
 
 ## Installation
 
-**The app (recommended):** unzip the `VideoOCR` folder anywhere and double-click `VideoOCR.exe`. No Python needed. It opens in its own window (a "Starting" page for about half a minute, then the app); closing the window quits the app. The window is InPrivate with sync off, so it never signs in to or syncs your Microsoft account; that is why its title says [InPrivate]. Then open **Settings** (bottom of the sidebar), choose your folders with **Browse…**, and download the models under **Models**.
+**The app (recommended):** unzip the `VideoOCR` folder anywhere and double-click `VideoOCR.exe`. Nothing else needs installing. Keep the folder together: `VideoOCR.exe` does not run on its own. Then open **Settings** (bottom of the sidebar), choose your folders with **Browse…**, and download the models under **Models**.
 
-The window is Microsoft Edge in app mode, which comes with Windows 10 and 11. Without Edge the app opens in your default browser instead and keeps running until you end `VideoOCR.exe` in Task Manager. Start-up messages and errors go to `%LOCALAPPDATA%\VideoOCR\app.log`.
+Your settings are kept in `ui_settings.json` beside the app. Error messages go to `app.log` and `engine.log` in `%LOCALAPPDATA%\VideoOCR`.
 
-**From source:** Python 3.10+ (developed on 3.13).
+**From source:** needs the .NET 10 SDK, Python 3.10+ (developed on 3.13) with `requirements.txt` and PyInstaller, 7-Zip, and the llama-server builds in `runtime/`. This makes the app and its zip in a new folder:
 
 ```bash
-pip install -r requirements.txt
-python modules/launcher.py
+python tools/build_app.py OUT
 ```
 
-Same window as the app, served at `http://127.0.0.1:7860` (`VIDEOOCR_PORT` changes the port; `VIDEOOCR_NO_BROWSER=1` opens no window). Starting it again while it runs just opens another window. The model server lives in `runtime/`.
+The older browser-based page is still in the source (`python modules/launcher.py`) and will be removed.
 
 ## Using it
 
 The sidebar has three pages, plus **Settings** at the bottom. The bottom of the sidebar also says **Ready**, or what is missing (no GPU found, a model not downloaded).
 
-1. **Scan a video.** Drop in one or more videos (or pick them from your input folder; the list updates when you open the page, or with **↻ Refresh list**), set the reading format (default `NN.N`, e.g. `24.6`), choose the checks and the frame size, and click **Start scan**. Crop or trim the video to the display first; there is no in-app cropping. **More options** holds the model choice, frame rate, frame pick, filter and jump sensitivity.
-2. **Live progress.** Shows the stage, a progress bar, readings and flags so far, and the run log. The readings table can be folded away (the app remembers). **Cancel** offers to discard or save partial results. **Open spreadsheet** and **Open run folder** open the results in Windows.
-3. **Review results.** Opens on the newest run in your output folder (**↻ Refresh runs** looks again; the Run list holds the older ones). Each row shows the time, the frame, the model's reading in large type, its confidence, any flags, and a box for a correction: click it and type, as in a spreadsheet (typing replaces what is there; double-click to edit it instead). Show flagged rows only or everything, sort by any column, click a frame to enlarge it, and **Save corrections** (top right). **Open a results folder…** shows a run kept anywhere else, such as a USB drive, without changing your output folder; **Back to my output folder** returns.
+1. **Scan a video.** Drop in one or more videos, browse for them, or open the list of your input folder and pick several; they are scanned in the order you picked them. Set the reading format (default `NN.N`, e.g. `24.6`), choose the checks and the frame size, and click **Start scan**. Crop or trim the video to the display first; there is no in-app cropping. **More options** holds the model choice, frame rate, frame pick, filter and jump sensitivity.
+2. **Live progress.** Shows the overall progress with the time elapsed and left, and under it each step: picking frames, first read, second opinion. Click the progress row to fold the steps away. Readings appear as they are read; flags arrive when the video is finished. The run log lists when each step and model started and finished. **Cancel** offers to discard or save partial results. A video that can't be read is skipped and named at the end, and the rest of the queue is still scanned. **Open spreadsheet** and **Open run folder** open the results in Windows.
+3. **Review results.** Opens on the newest run in your output folder (**Refresh runs** looks again; the Run list holds the older ones). Each row shows the time, confidence, flags, the frame, the model's reading, and a box for a correction; Up, Down and Enter move between the boxes. Show flagged rows only or everything, sort by any column, click a frame to enlarge it, and **Save corrections**. To see a run kept anywhere else, such as a USB drive, use **Open a results folder…** or paste its path and press Enter; your output folder setting doesn't change. **Back to my output folder** returns.
 4. **Settings.** Input, output and model storage folders (**Browse…** or paste a full path; saved as you go); download or remove models; use a remote model server instead; light or dark theme.
 
 ## Configuration reference
@@ -110,20 +109,20 @@ A killed or cancelled scan can be re-run: frames already read come from a cache 
 - **Confidence is measured, never self-reported.** It comes from the model's token probabilities and from an independent second model.
 - **Every frame is read independently.** No history carries over between reads.
 - **Same frame, same model, same machine: same reading.**
-- **Failures are loud.** A missing model, a server that won't start or a bad video stops the run with a clear error.
+- **Failures are loud.** A missing model, or a server that won't start, stops the run with a clear error. A video that can't be read is named, and one that breaks off early gives a warning.
 
 ## Known limitations
 
 - No in-app cropping.
 - Windows only.
-- The input folder sets which videos you can pick from a list; the file dialog itself can't be pointed at it.
+- In a window narrower than about 1000 px, the hint and enlarged frame on Review are cut off.
 
 ## Project structure
 
 ```
+app/              # the Windows app (C#, WinUI 3) and its tests
 modules/
-  launcher.py     # starts the app in its own window, quits with it
-  app.py          # Gradio UI
+  host.py         # connects the app to the engine
   session.py      # the running scan: start, cancel, partial results
   uistate.py      # remembered settings, run listing, saving corrections
   pipeline.py     # orchestrator: intake, sampling, filtering, reading, output
@@ -132,9 +131,10 @@ modules/
   runtime.py      # bundled llama-server
   models.py       # model manager: download, remove
   config.py       # explicit settings and defaults
+  launcher.py, app.py  # the older browser-based page
 runtime/          # llama-server builds (CUDA, Vulkan)
-tools/            # scorer and bench (development only)
+tools/            # build script, scorer and bench (development only)
 tests/            # stdlib unittest
-VideoOCR.spec     # PyInstaller build
+VideoOCR.Engine.spec  # PyInstaller build of the engine
 docs/usage.md     # this file
 ```

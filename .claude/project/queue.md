@@ -27,8 +27,8 @@ What's next, in order. One heavy job at a time on the laptop (GPU runs alone).
    model and OpenCV are already native); startup, memory and feel do.
 6. After that: OCR-specific models through the bench; v10 native UI; professor's samples; Mac/ARC delivery.
 
-7. After v10 is approved: remove the Gradio app (`modules/app.py`, `modules/launcher.py`, `VideoOCR.spec`, `tests/test_app.py`,
-   the `gradio` requirement), rewrite `docs/usage.md` and `docs/lineage.md`, shorten these records, merge, delete old branches.
+7. v10.0.0 is released (2026-12-22). Next, on the owner's word: remove the Gradio app (`modules/app.py`, `modules/launcher.py`, `VideoOCR.spec`, `tests/test_app.py`,
+   the `gradio` requirement), rewrite `docs/lineage.md`, shorten these records, delete old branches.
 8. License and third-party notices, on the owner's word.
 
 ## Later

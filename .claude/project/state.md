@@ -83,7 +83,7 @@ v9.5.0 detail: `spec.md`.
 - v9.5.9 (2026-12-22): `time_s` is real seconds; the running scan lives in `session.py`, which v10's
   engine host reuses; frames are read while the rest are sampled. Confidence must be bit-identical for a
   speed-up to be kept.
-- v10 (2026-12-22, branch `night/2026-12-22-v10`, not merged, tagged or released): WinUI 3 window in `app/` on the
+- v10 (2026-12-22, branch `night/2026-12-22-v10`): WinUI 3 window in `app/` on the
   Python engine (`modules/host.py`, one JSON message per line); the Gradio app stays. Plan pieces 0 to 10 built.
   The packed engine gives the same spreadsheets and images as v9.5.9 on both reference clips, in the same time.
   Build: `python tools/build_app.py OUT`. Tests: build `app/VideoOCR.App` in Release, then `dotnet test` in
@@ -93,8 +93,9 @@ v9.5.0 detail: `spec.md`.
   Added there: native icons, and "Open a results folder" (change 7, in a commit of its own). Mouse and keyboard tests
   run only with `VIDEOOCR_HANDS=1`; the window tests can drive a packed app with `VIDEOOCR_APP=folder`.
   Open: Sid's own click-through, then pieces 11 and 12.
-- v10, changes from the hands-on review (2026-12-22, branch `v10-review-changes`, not pushed): all 15 lines of
+- v10, changes from the hands-on review (2026-12-22, branch `v10-review-changes`): all 15 lines of
   `plans/v10-review-changes.md`. The second opinion reads every frame, not only flagged ones as an older line above says:
   kept on purpose, since its disagreements flag frames that look fine alone.
-- License: not decided. No license file and no public v10 release until the owner says so.
+- v10.0.0: owner tried it and said to release, 2026-12-22. Merged, tagged, released (marked Latest) without a license file.
+- License: not decided. No license file until the owner says so.
 - v9.5.9 stays a pre-release (decided 2026-12-22): it was a step on the way to v10.
