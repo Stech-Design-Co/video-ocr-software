@@ -58,7 +58,7 @@ All settings are explicit: nothing is inferred from the video or filename. Defau
 | Negative numbers | off | Whether a leading minus sign is valid. |
 | Reader model | `qwen3.5-9b` | Bundled choices: `qwen3.5-9b`, `qwen3-vl-8b`, `glm-4.6v-flash`. |
 | Second-opinion model | `glm-4.6v-flash` | Must differ from the reader. |
-| Low-confidence flag | below `0.9` for `qwen3.5-9b` | Measured on the bench. The other two models report about 1.0 even when wrong, so only the second opinion catches their misreads. |
+| Low-confidence flag | below `0.95` for `qwen3.5-9b` | Measured on the bench. The other two models report about 1.0 even when wrong, so only the second opinion catches their misreads. |
 | Second opinion | on | Doubles the read time. |
 | Sudden jumps | on | Modified z-score, window `5`, cutoff `3.5`. |
 | Allowed range | off | Off until you supply real physical bounds. |
