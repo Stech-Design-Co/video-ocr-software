@@ -419,10 +419,10 @@ class PipelineTests(unittest.TestCase):
         cut = self.tmp / "cut.avi"
         make_cut_video(cut)
         self.assertIsNone(pipeline._mp4_seconds(cut))
-        warnings = []
+        warnings, totals = [], set()
         with mock.patch.object(pipeline, "_mp4_seconds", return_value=11):  # plays what was read
-            pipeline.sample_frames(cut, self.cfg, self.tmp, on_short=warnings.append)
-        self.assertEqual(warnings, [])
+            pipeline.sample_frames(cut, self.cfg, self.tmp, on_short=warnings.append, progress=lambda s, cur, n: totals.add(n))
+        self.assertEqual((warnings, totals), ([], {11}))  # the progress counts to 11 too, not to 20
         w = cv2.VideoWriter(str(self.video), cv2.VideoWriter_fourcc(*"mp4v"), 5, (64, 48))
         for _ in range(100):
             w.write(np.full((48, 64, 3), 90, np.uint8))

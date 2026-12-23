@@ -408,7 +408,10 @@ def sample_frames(
         if not fps or fps <= 0:
             raise VideoError(f"Invalid FPS ({fps}) for video: {video_path}")
         window = max(1, int(round(fps / cfg.samples_per_second)))  # frames per sample
-        est_total = max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) // window)
+        promised = cap.get(cv2.CAP_PROP_FRAME_COUNT)
+        if seconds := _mp4_seconds(video_path):
+            promised = min(promised, seconds * fps)
+        est_total = max(1, int(promised) // window)
         # Seconds per sample. Windows are whole frames, so a rate that doesn't divide the frame rate (0.7,
         # 7) or exceeds it steps by the window's real length. A 29.97 fps video counts as 30, so one per
         # second is still labelled 0, 1, 2 (0.1% off the clock).
@@ -458,9 +461,6 @@ def sample_frames(
                 progress("sampling", n, est_total)
         # OpenCV gives no error for a damaged file: it just stops early. Short means under 95% of the promised
         # frames and two windows or more, so a slightly wrong count in a healthy file says nothing.
-        promised = cap.get(cv2.CAP_PROP_FRAME_COUNT)
-        if seconds := _mp4_seconds(video_path):
-            promised = min(promised, seconds * fps)
         if on_short is not None and decoded and decoded < 0.95 * promised and promised - decoded >= 2 * window:
             digits = 0 if promised / fps >= 10 else 1
             on_short(f"Only {decoded / fps:.{digits}f} of about {promised / fps:.{digits}f} seconds could be read from "

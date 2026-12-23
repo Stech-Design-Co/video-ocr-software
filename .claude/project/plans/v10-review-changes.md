@@ -53,7 +53,5 @@ Python tests, `tools/scorer.py` and the C# tests pass; `compare_runs.py` says a 
 on the packed app, by itself on the GPU.
 
 ## Still open (2026-12-22)
-- Pick frames showed "40 of 44" on a trimmed clip. Fixed in `modules/pipeline.py` (`est_total` uses the played length), test
-  added in `tests/test_pipeline.py`; not run yet, not in the packed app. Run the tests, commit, package again.
 - Real scan on the packed app: compare the new runs with v9.5.9 (`tools/compare_runs.py`), then the owner's own try.
 - At narrow window widths the hint beside the Review table may be clipped: look at it on the packed app.
