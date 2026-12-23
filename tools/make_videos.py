@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import math
 import random
 import subprocess
 import zlib
@@ -233,7 +234,8 @@ def make(name: str, which: str, out: Path, seconds: int) -> Path:
     if ff.wait():
         raise RuntimeError(f"ffmpeg failed on {name}")
     with open(out / f"{name}.csv", "w", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerows([("time_s", "reading"), *truth, (seconds, "")])
+        # from the first frame that shows it, so a second never counts a value that only its successor shows
+        csv.writer(f).writerows([("time_s", "reading"), *((round(math.ceil(t * FPS) / FPS, 3), v) for t, v in truth), (seconds, "")])
     return video
 
 

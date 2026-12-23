@@ -54,7 +54,7 @@ def score_clips(clips: list[Path], out: Path) -> dict[str, dict]:
 
 
 def total(scores: dict[str, dict]) -> dict:
-    return {k: sum(s[k] for s in scores.values()) for k in ("rows", *KINDS)}
+    return {k: sum(s[k] for s in scores.values()) for k in ("rows", *KINDS, "missed_unflagged")}
 
 
 def worse(now: dict, before: dict) -> list[str]:
@@ -65,6 +65,8 @@ def worse(now: dict, before: dict) -> list[str]:
     why = [f"right readings: {right}, were {was}"] if right < was else []
     if now["wrong_unflagged"] > before["wrong_unflagged"]:
         why.append(f"wrong and not flagged: {now['wrong_unflagged']}, were {before['wrong_unflagged']}")
+    if now["missed_unflagged"] > before["missed_unflagged"]:
+        why.append(f"missed and not flagged: {now['missed_unflagged']}, were {before['missed_unflagged']}")
     return why
 
 

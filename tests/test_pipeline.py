@@ -325,7 +325,7 @@ class PipelineTests(unittest.TestCase):
         self.assertEqual(self.run_video(Fake()).name, f"{'n' * 100}.xlsx")
 
     def test_excel_accepts_the_sheet_name(self):
-        for name, want in (("'a'", "a"), ("it's", "it's"), ("''", "video"), ("b" * 30 + "'c", "b" * 30)):
+        for name, want in (("'a'", "a"), ("it's", "it's"), ("''", "video"), ("History", "video"), ("b" * 30 + "'c", "b" * 30)):
             out = pipeline.write_excel(name, [], [], [], self.tmp / "s.xlsx")
             self.assertEqual(load_workbook(out).active.title, want)
 

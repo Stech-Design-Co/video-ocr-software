@@ -118,6 +118,10 @@ class ScoreRunTest(unittest.TestCase):
         self.assertEqual(load_truth(f), {0: {24.0}, 1: {24.0, 24.1}, 2: {24.1}, 4: {-5.0}})
         run = {t: {"read": 24.0, "flagged": False} for t in range(5)}
         self.assertEqual(score_run(run, load_truth(f))["right"], 2)
+        f.write_text("time_s,reading\n0,24.0\n2,\n", encoding="utf-8-sig")  # as Excel saves it
+        self.assertEqual(load_truth(f), {0: {24.0}, 1: {24.0}})
+        f.write_text("time_s,reading\n0,24.0\n10,25.0\n", encoding="utf-8")  # where does 25.0 end?
+        self.assertRaises(SystemExit, load_truth, f)
 
     def test_the_sheet_is_not_left_open(self):
         sheet = next(self.run.glob("*.xlsx"))

@@ -35,7 +35,8 @@ python tools/scan.py results VIDEO
 python tools/scorer.py results/RUN TRUTH --list
 ```
 
-`TRUTH` is a folder with a hand-checked spreadsheet, or a `.csv` with the columns `time_s,reading` and one row per change.
+`TRUTH` is a folder with a hand-checked spreadsheet, or a `.csv` with the columns `time_s,reading` one row per change, from when the value shows,
+and a last row with the end of the video and an empty reading. One sample per second is scored: the first.
 Without arguments, `scorer.py` only scores old readings saved in the hand-checked spreadsheets. That does not test the app.
 
 ## Reading the score
@@ -46,7 +47,7 @@ Without arguments, `scorer.py` only scores old readings saved in the hand-checke
 | flagged | Right, but marked for a look: a false alarm. |
 | wrong | Another value. |
 | UNFLAGGED | Wrong, and nothing marked it. The number that matters most. |
-| missed | No usable reading. Always flagged. |
+| missed | No usable reading. The quick check also fails when more of these are not flagged. |
 
 The made-up videos are not real footage. They show which conditions cause trouble and whether a change helps. They do not say
 how often the app is right on your own videos.

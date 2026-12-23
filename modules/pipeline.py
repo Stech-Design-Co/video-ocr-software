@@ -665,7 +665,8 @@ def write_excel(
     """
     wb = Workbook()
     ws = wb.active
-    ws.title = re.sub(r"[\[\]]", "_", video_name)[:31].strip("'") or "video"  # Excel: no brackets, 31 characters, no ' at the ends
+    title = re.sub(r"[\[\]]", "_", video_name)[:31].strip("'")  # Excel: no brackets, 31 characters, no ' at the ends
+    ws.title = title if title.lower() not in ("", "history") else "video"  # and it keeps "History" for itself
     ws.append(EXCEL_HEADERS)
     for c in ws[1]:
         c.font, c.fill = Font(bold=True), _HEAD_FILL

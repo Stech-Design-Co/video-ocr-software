@@ -55,12 +55,21 @@ def scan(videos: list[Path], out: Path, engine: Path | None = None, models: Path
             p.stdout.close()
 
 
+def setting(text: str) -> tuple[str, object]:
+    """NAME=VALUE with the value as a number or true/false where it is one: as text, "0" would switch a setting on."""
+    name, value = text.split("=", 1)
+    try:
+        return name, json.loads(value)
+    except ValueError:
+        return name, value
+
+
 if __name__ == "__main__":
     a = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     a.add_argument("out", type=Path)
     a.add_argument("videos", type=Path, nargs="+")
     a.add_argument("--engine", type=Path)
     a.add_argument("--models", type=Path)
-    a.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="for example allow_negative=1")
+    a.add_argument("--set", action="append", default=[], metavar="NAME=VALUE", help="for example allow_negative=true")
     args = a.parse_args()
-    scan(args.videos, args.out, args.engine, args.models, dict(s.split("=", 1) for s in args.set))
+    scan(args.videos, args.out, args.engine, args.models, dict(setting(s) for s in args.set))

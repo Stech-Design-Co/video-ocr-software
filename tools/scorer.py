@@ -104,8 +104,10 @@ def load_truth(path: Path) -> dict[int, set[float]]:
     whose rows say from when each value was shown (the last row only ends the video: its reading is empty)."""
     if path.is_dir():
         return {t: {r["actual"]} for t, r in load_sheet(validated_sheet(path)).items() if r["actual"] is not None}
-    with open(path, newline="", encoding="utf-8") as f:
+    with open(path, newline="", encoding="utf-8-sig") as f:  # -sig: Excel writes a mark in front
         changes = [(float(r["time_s"]), _num(r["reading"])) for r in csv.DictReader(f)]
+    if changes and changes[-1][1] is not None:
+        raise SystemExit(f"{path}: the last row must be the end of the video, with an empty reading.")
     shown: dict[int, set[float]] = {}
     for (start, value), (end, _) in zip(changes, changes[1:]):
         t = int(start)
