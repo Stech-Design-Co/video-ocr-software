@@ -94,7 +94,7 @@ class Config:
     sampling_method: SamplingMethod = "laplacian"
 
     # --- filtering ---
-    filter_name: FilterName = "unfiltered"  # the bench calibrated confidence on unfiltered frames
+    filter_name: FilterName = "contrast"  # the bench calibrated confidence on unfiltered frames
     filter_params: FilterParams = field(default_factory=FilterParams)
     # Long side the frame is shrunk to before it is saved and read; 0 = full size. Bench 2026-12-20 on
     # 1,915 validated frames: 1024 changed 3 reads vs full size, all flagged at the 0.9 cutoff; 768
