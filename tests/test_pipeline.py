@@ -22,7 +22,7 @@ class Fake:
     """Reads a value from the frame's mean brightness; counts calls; can die after N reads."""
     engine_name = "fake:m"
 
-    def __init__(self, die_after=None, conf=0.9):
+    def __init__(self, die_after=None, conf=0.99):
         self.calls, self.die_after, self.conf = 0, die_after, conf
 
     def read(self, image):
@@ -181,7 +181,7 @@ class PipelineTests(unittest.TestCase):
         hdr = [c.value for c in ws[1]]
         self.assertEqual(hdr[:12], pipeline.EXCEL_HEADERS[:12])
         self.assertEqual(hdr[12], "read_confidence")
-        self.assertEqual(ws.cell(2, 13).value, 0.9)
+        self.assertEqual(ws.cell(2, 13).value, 0.99)
         self.assertEqual(ws.cell(2, 10).value, "no")
         self.assertEqual(ws.cell(5, 10).value, "yes")
         self.assertEqual(ws.cell(5, 1).fill.fgColor.rgb[-6:], "FFC7CE")
