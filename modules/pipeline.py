@@ -817,7 +817,7 @@ def _write_settings_header(path: Path, video_path: Path, cfg: Config) -> None:
     """Write the settings used for this run; timing lines are appended later."""
     v = cfg.validation
     lines = [
-        "Video OCR Software - run settings",
+        "Video OCR Software - run settings (Steady try-out build)",
         f"video: {video_path.name}",
         f"timestamp: {datetime.now().isoformat(timespec='seconds')}",
         "",

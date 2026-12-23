@@ -29,7 +29,7 @@ public sealed partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
-        VersionText.Text = $"v{typeof(MainWindow).Assembly.GetName().Version!.ToString(3)}";
+        VersionText.Text = "Try-out, not a release";
         ApplyTheme();
         AppWindow.Closing += Closing;
         Settings.ShowSaved(Saved);

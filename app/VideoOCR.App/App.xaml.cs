@@ -15,9 +15,9 @@ public partial class App : Application
     /// <summary>VIDEOOCR_HOME gives a test copy its own settings file, logs and "already running" check.</summary>
     public static readonly string? Home = Environment.GetEnvironmentVariable("VIDEOOCR_HOME");
 
-    /// <summary>%LOCALAPPDATA%\VideoOCR, where v9 keeps its log too.</summary>
+    /// <summary>%LOCALAPPDATA%\VideoOCR-Steady-tryout: the try-out shares nothing with the released app.</summary>
     public static readonly string LogFolder =
-        Home ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VideoOCR");
+        Home ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VideoOCR-Steady-tryout");
 
     public App()
     {
@@ -29,8 +29,8 @@ public partial class App : Application
     {
         SynchronizationContext.SetSynchronizationContext(new Guarded(DispatcherQueue.GetForCurrentThread()));
         var copy = Home?.Replace('\\', '/');
-        _show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\VideoOCR.Show" + copy);
-        _only = new Mutex(true, @"Local\VideoOCR.Running" + copy, out bool first);
+        _show = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\VideoOCR-Steady-tryout.Show" + copy);
+        _only = new Mutex(true, @"Local\VideoOCR-Steady-tryout.Running" + copy, out bool first);
         if (!first) // already running: bring that window forward instead
         {
             _show.Set();
@@ -71,7 +71,7 @@ public partial class App : Application
             File.AppendAllText(log, $"{DateTime.Now:s} {e}{Environment.NewLine}");
         }
         catch (IOException) { }
-        MessageBoxW(0, $"Video OCR has to close: {e.Message}\n\nDetails are in {log}", "Video OCR", 0x10);
+        MessageBoxW(0, $"Video OCR has to close: {e.Message}\n\nDetails are in {log}", "Video OCR - Steady try-out", 0x10);
         Environment.Exit(1);
     }
 

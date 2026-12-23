@@ -363,8 +363,8 @@ public partial class WindowTests
     {
         _tmp = Fixture.NewFolder();
         var broken = Path.Combine(_tmp, "app"); // the app without the index of its pages
-        Fixture.Run("cmd", "/c", "robocopy", AppFolder, broken, "/E", "/XF", "VideoOCR.pri", "/MT:8", "/NFL", "/NDL");
-        _app = Process.Start(new ProcessStartInfo(Path.Combine(broken, "VideoOCR.exe")) { UseShellExecute = false, Environment = { ["VIDEOOCR_HOME"] = _tmp } })!;
+        Fixture.Run("cmd", "/c", "robocopy", AppFolder, broken, "/E", "/XF", "VideoOCR-Steady-tryout.pri", "/MT:8", "/NFL", "/NDL");
+        _app = Process.Start(new ProcessStartInfo(Path.Combine(broken, "VideoOCR-Steady-tryout.exe")) { UseShellExecute = false, Environment = { ["VIDEOOCR_HOME"] = _tmp } })!;
         var box = Wait("the message", () => AutomationElement.RootElement.FindFirst(TreeScope.Children, new AndCondition(
             new PropertyCondition(AutomationElement.ProcessIdProperty, _app.Id), new PropertyCondition(AutomationElement.ClassNameProperty, "#32770"))));
         var text = string.Join(" ", Texts(box));

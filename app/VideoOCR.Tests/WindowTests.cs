@@ -34,7 +34,7 @@ public partial class WindowTests
         Start();
     }
 
-    Process StartProcess() => Process.Start(new ProcessStartInfo(Path.Combine(AppFolder, "VideoOCR.exe"))
+    Process StartProcess() => Process.Start(new ProcessStartInfo(Path.Combine(AppFolder, "VideoOCR-Steady-tryout.exe"))
     {
         UseShellExecute = false,
         Environment = { ["VIDEOOCR_ENGINE"] = _engineCommand ?? $"{Fixture.Python}|{Fixture.FakeHost}", ["VIDEOOCR_HOME"] = _tmp, ["FAKE_DOWNLOAD_STEP"] = _downloadStep, ["FAKE_LOAD_TIME"] = _loadTime },
@@ -44,7 +44,7 @@ public partial class WindowTests
     {
         _app = StartProcess();
         _window = Wait("the window", () => AutomationElement.RootElement.FindFirst(TreeScope.Children, new AndCondition(
-            new PropertyCondition(AutomationElement.ProcessIdProperty, _app.Id), new PropertyCondition(AutomationElement.NameProperty, "Video OCR"))));
+            new PropertyCondition(AutomationElement.ProcessIdProperty, _app.Id), new PropertyCondition(AutomationElement.NameProperty, "Video OCR - Steady try-out"))));
         Wait("Start to be on", () => Enabled("StartButton"));
     }
 
