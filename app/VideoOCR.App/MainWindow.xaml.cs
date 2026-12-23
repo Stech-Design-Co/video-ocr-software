@@ -81,7 +81,13 @@ public sealed partial class MainWindow : Window
 
     public async void ShowPage(string page)
     {
-        Nav.SelectedItem = page switch { "scan" => NavScan, "live" => NavLive, "review" => NavReview, _ => null };
+        var item = page switch { "scan" => NavScan, "live" => NavLive, "review" => NavReview, _ => null };
+        if (item is not null && !item.Equals(Nav.SelectedItem))
+        {
+            Nav.SelectedItem = item; // comes back here through NavChanged; going on as well would open the page twice
+            return;
+        }
+        Nav.SelectedItem = item;
         foreach (var (name, view) in new (string, UIElement)[] { ("scan", Scan), ("live", Live), ("review", Review), ("settings", Settings) })
             view.Visibility = name == page ? Visibility.Visible : Visibility.Collapsed;
         if (page == "scan") Scan.RefreshVideos();

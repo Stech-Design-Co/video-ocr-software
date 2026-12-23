@@ -136,6 +136,25 @@ public partial class WindowTests
         Wait("Done", () => Text("Status").StartsWith("Done in"), 40);
     }
 
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    static extern bool PrintWindow(IntPtr window, IntPtr canvas, uint flags);
+
+    /// <summary>Whether a combo box draws its choice: UI Automation names the choice even when the box looks empty.</summary>
+    bool ShowsItsChoice(string id)
+    {
+        var (w, box) = (_window.Current.BoundingRectangle, Get(id).Current.BoundingRectangle);
+        using var picture = new System.Drawing.Bitmap((int)w.Width, (int)w.Height);
+        using (var g = System.Drawing.Graphics.FromImage(picture))
+        {
+            var canvas = g.GetHdc();
+            PrintWindow(_window.Current.NativeWindowHandle, canvas, 2);
+            g.ReleaseHdc(canvas);
+        }
+        var (x, y) = ((int)(box.X - w.X), (int)(box.Bottom - w.Y - box.Height * 0.25)); // through the text, below the header
+        var light = Enumerable.Range((int)(box.Width * 0.02), (int)(box.Width * 0.6)).Select(i => picture.GetPixel(x + i, y).GetBrightness()).ToList();
+        return light.Max() - light.Min() > 0.3;
+    }
+
     // --- tests ---
     [TestMethod]
     public void EveryControlReachesItsOwnSetting()

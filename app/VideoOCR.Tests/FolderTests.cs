@@ -99,6 +99,16 @@ public partial class WindowTests
     }
 
     [TestMethod]
+    public void ReviewAfterAScanNamesTheRun()
+    {
+        Launch();
+        ScanToTheEnd();
+        Press("ReviewButton");
+        Wait("the new run", () => Text("CountText").EndsWith("of 4 readings"));
+        Wait("the run's name in the box", () => ShowsItsChoice("RunPick"));
+    }
+
+    [TestMethod]
     public void OnlyTheRunAskedForLastIsShown()
     {
         _loadTime = "2";
