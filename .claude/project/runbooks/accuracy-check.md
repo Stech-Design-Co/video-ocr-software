@@ -5,7 +5,7 @@ and does it flag the times it does not?
 
 ## Inputs
 
-- A completed run: `Outputs/<video_name>/<video_name>.xlsx`.
+- A completed run of a hand-checked video: `<output folder>/<video>_<time>_<model>/<video>.xlsx`.
 - Ground truth: `lab-data-archive/validated/<video>/<video>.validated-vN.xlsx`. **`Actual` is the
   human-verified value** — that is the column to compare against. Header row and column order vary
   between sheets; find columns by name.
@@ -13,9 +13,15 @@ and does it flag the times it does not?
 Hand-checked sheets exist for every video under `lab-data-archive/validated/` (8 videos; see
 `lab-data-archive/README.md`).
 
-## Join and compare
+## The quick way
 
-Join on time: the run's `time_s` (integer seconds from 0) against ground truth's `Time(s)`. Confirm
+`python tools/scorer.py RUN.xlsx VIDEO_DIR` does the join and prints the numbers below, `VIDEO_DIR` being
+`lab-data-archive/validated/<video>`. Without arguments it scores the readings already in the hand-checked sheets, which come
+from older versions: that checks the scorer, not the current code.
+
+## Join and compare by hand
+
+Join on time: the run's `time_s` (seconds from 0) against ground truth's `Time(s)`. Confirm
 the alignment on the first few rows before trusting any aggregate — an off-by-one in the time base
 turns a perfect run into a disaster and a bad run into a mystery.
 

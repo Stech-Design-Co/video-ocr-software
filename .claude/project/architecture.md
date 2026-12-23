@@ -63,7 +63,7 @@ The single entry point. Stages, in order:
 2. **sample + filter** — `samples_per_second` (default 1.0) along the timeline. `laplacian` picks
    the sharpest frame per window by variance of the Laplacian; `first_frame` takes the first. No AI.
    **The filter is applied at save time**, so `all_frames/tNNNN.png` is exactly the image the model
-   reads — every filter is auditable on disk. Sharpness is scored on 8 threads, at most 16 frames held.
+   reads — every filter is auditable on disk. It is first shrunk to `frame_long_side` (1024 px). Sharpness is scored on 8 threads, at most 16 frames held.
    Frame files are numbered by sample; `SampledFrame.second` is the real time in the video.
 3. **read** — runs while stage 2 is still sampling (`_sample_and_read`: a sampler thread feeds a queue).
    One back-end call per frame, stateless, greedy. The bundled server is handed the next frame while it
@@ -93,11 +93,10 @@ raises `Cancelled(PartialRun)`, and `finalize_partial(partial)` writes a stamped
 seconds in the video.
 
 `check_gpu(cfg)` returns a dGPU-vs-iGPU verdict by combining an `nvidia-smi` snapshot with probe
-reads — it exists because LM Studio silently running on the Intel iGPU is a real and costly mistake
-on this machine.
+reads, because a model server silently running on the integrated GPU is a costly mistake.
 
-Output root resolves against the **project root** (`Path(__file__).resolve().parent.parent`), not
-the launch directory, so results always land in the same place.
+A relative output folder resolves against the app folder (from source, the repo root), not the launch directory, so
+results always land in the same place.
 
 ## Validation
 
@@ -129,7 +128,8 @@ class FrameValidation:
 - **Judge** — a different model's independent read of the same frame; disagreement flags the row.
   It runs on *every* frame, not just the ones cheap checks already flagged, because its whole job is
   catching plausible-but-wrong reads that pass those checks.
-- **Confidence** — `1.0` on judge agreement, `0.0` on disagreement, `N/A` when the judge is off.
+- **Low confidence** — `read_confidence` below the model's cutoff in `config.CONFIDENCE_CUTOFFS` (0.9, qwen3.5 only).
+- **The `confidence` column** — `1.0` on judge agreement, `0.0` on disagreement, `N/A` when the judge is off.
   Nothing else ever populates it.
 
 Every flag records **which check produced it**, so a reviewer knows why.
@@ -155,6 +155,8 @@ range_check, temporal_check, judge, flagged, flag_reason, confidence,
 read_confidence, flagged_value
 ```
 
+Saving corrections in Review adds a `correction` column.
+
 `confidence` is the judge-based one. `read_confidence` is the engine's measured min token
 probability ("N/A" when unmeasured), with a colour scale. Flagged rows are filled; `flagged_value`
 holds the parsed value on flagged rows only and feeds the marker-only series of the embedded line
@@ -170,10 +172,14 @@ reasons with `;`. `confidence` is `1.0` / `0.0` / `"N/A"`.
 samples_per_second   1.0            sampling_method   "laplacian"
 filter_name          "unfiltered"   format_mask       "NN.N"
 allow_negative       False          temperature       0.0 / top_k 1
+frame_long_side      1024           backend           "local"
+local_reader         "qwen3.5-9b"   local_judge       "glm-4.6v-flash"
+outputs_dir          "Outputs"      models_dir        "models"
+
+only with backend "endpoint":
 base_url             "http://127.0.0.1:1234/v1"
 backend_model_id     "qwen/qwen3-vl-4b"
 judge_model_id       "minicpm-v-4_5"
-outputs_dir          "Outputs"
 
 validation: enabled True, format_check True, range_check False, temporal_check True,
             judge True, temporal_window 5, temporal_cutoff 3.5, judge_swap_mode "auto"

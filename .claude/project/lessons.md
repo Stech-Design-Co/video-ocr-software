@@ -18,21 +18,17 @@ resolution, or tiling needs a real read test, not just a visual check of the out
 
 The `black_and_white` filter produces a stark, perfectly clean binarized display — and the model
 misread it (`245.000...`) on frames it read correctly in greyscale. Grayscale keeps tonal cues that
-the model apparently uses for digit segmentation. **Greyscale is the default for a reason.** Do not
-switch it on the theory that higher contrast must be easier to read.
+the model apparently uses for digit segmentation. Do not switch the
+default on the theory that higher contrast must be easier to read. (Greyscale was the default then; since
+v9.5.0 it is no filter, which is what the confidence cutoffs were measured on.)
 
-## The judge is only as independent as its vision encoder
+## The judge is only as independent as its lineage
 
-MiniCPM-V 4.5's language backbone is Qwen3 — the same lineage as the Qwen3-VL reader. So it is not a
-fully independent judge at the language level. The vision encoders do differ (MiniCPM uses a
-SigLIP-based front end), and for digit OCR the vision front end dominates, so failure modes stay
-largely uncorrelated. The project owner accepted this knowingly and will swap the judge if agreement ever
-looks suspiciously high.
+V9's judge (MiniCPM-V 4.5) shared its language backbone, Qwen3, with the reader, so it was never fully independent. Today's
+pair, Qwen reader and GLM judge, comes from different makers. Keep it that way when changing either.
 
-**The tell to watch for:** near-100% agreement on a hard video means the judge is confirming rather
-than checking. Judge agreement is the only thing populating the confidence column, so a
-rubber-stamp judge does not merely add no value — it manufactures false confidence, which HARD RULE
-3 exists to prevent.
+**The tell to watch for:** near-100% agreement on a hard video means the judge is confirming rather than checking, and a
+rubber-stamp judge manufactures false confidence.
 
 ## Temporal outlier detection needs two different statistics
 
@@ -56,23 +52,20 @@ to LM Studio.
 
 ## The iGPU trap
 
-With both an Intel iGPU and the RTX dGPU present, LM Studio can end up on the integrated GPU — the
-pipeline still works, just many times slower, and nothing tells you. `check_gpu()` combines an
-`nvidia-smi` snapshot with probe reads to give a verdict. Check it before any timed run, and be
-suspicious of read times far above the ~9 s/frame baseline.
+With both an integrated and an NVIDIA GPU present, a model server can end up on the integrated one: everything still works,
+just many times slower, and nothing says so. LM Studio did this. The bundled server names its device, and `check_gpu()`
+(Check GPU in Settings) tests it with a few reads. Suspect it when reads are far slower than in
+[assets.md](inventory/assets.md).
 
-## Renaming modules breaks imports in exactly two ways
+## Renaming modules breaks imports in two ways
 
-The V9 to V10 rename left behind (a) fragile full-package imports
-(`from ProjectLibrary.....V10.Modules.V10ConfigMod import ...`) that only resolve from the workspace
-root, and (b) module docstrings and comments still saying `V9`. V9 had already fixed the same import
-problem once. If v9.5.0 renames anything: **use bare imports from the first line**, and grep for the
-old version string before declaring the rename done.
+Full-package imports that only resolve from one folder, and docstrings still naming the old version. Use bare imports, and
+grep for the old name before calling a rename done.
 
 ## Cost asymmetry drives every design decision here
 
 Sampling and validation are effectively free; model passes are essentially the entire runtime (see
-[assets.md](inventory/assets.md) — 93% of a real run). A cheap deterministic check that catches even a few
+[assets.md](inventory/assets.md)). A cheap deterministic check that catches even a few
 errors is always worth adding. A second model pass roughly doubles the run and needs to earn it.
 
 ## Heavy jobs in parallel froze the laptop

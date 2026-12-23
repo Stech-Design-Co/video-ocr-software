@@ -2,7 +2,7 @@
 
 Pure configuration: typed defaults only. No I/O, no processing logic.
 The front-end overrides these values; every other module reads them.
-HARD RULE #5: configuration is explicit and surfaced - nothing inferred.
+Configuration is explicit and surfaced - nothing inferred.
 """
 from __future__ import annotations
 
@@ -117,7 +117,7 @@ class Config:
     backend_model_id: str = "qwen/qwen3-vl-4b"
     judge_model_id: str = "minicpm-v-4_5"
 
-    # --- deterministic decoding (HARD RULE #8) ---
+    # --- deterministic decoding ---
     temperature: float = 0.0
     top_k: int = 1
 
@@ -127,6 +127,6 @@ class Config:
     # --- paths ---
     # Single output root. Relative names are resolved against the project
     # root by the interfacing module (see _outputs_root), so the location does
-    # not depend on the launch directory. Per-video results live in
-    # outputs_dir/<video_name>/.
+    # not depend on the launch directory. Each run gets its
+    # own folder there.
     outputs_dir: str = "Outputs"

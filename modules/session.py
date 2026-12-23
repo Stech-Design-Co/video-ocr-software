@@ -149,7 +149,7 @@ class Session:
             if c.partial and c.partial.results:  # else nothing to save, and Open still shows the latest run
                 self.partial, self.run = c.partial, c.partial.base
             last = "cancelled", {"partial": self.partial is not None}
-        except Exception as exc:  # surface failures loudly (HARD RULE #4)
+        except Exception as exc:  # surface failures loudly
             last = "error", {"message": f"{type(exc).__name__}: {exc}"}
             timeline(f"Error: {last[1]['message']}")
         finally:

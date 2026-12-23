@@ -6,10 +6,10 @@ matching the configured mask and runs for every reading, so the Excel
 post-pass over all readings - format, range, and temporal checks plus the
 independent AI judge - returning one FrameValidation per reading.
 
-HARD RULE #2: nothing here corrects or fabricates a reading. Checks only FLAG;
+Nothing here corrects or fabricates a reading. Checks only FLAG;
 the parser only normalizes structure (returns None when it cannot, and reports
 an inserted decimal) so the caller can flag it. Confidence comes solely from the
-judge's agreement (HARD RULE #3).
+judge's agreement.
 """
 from __future__ import annotations
 
@@ -97,7 +97,7 @@ class FrameValidation:
     """Per-reading validation outcome. Pure data; never alters the reading.
 
     Empty string for a check means that check is off. The reading model's value
-    is never changed - only flagged (HARD RULE #2).
+    is never changed - only flagged.
     """
     parsed_value: str | None
     format_check: str = ""     # "" off | OK | inserted | fail
@@ -119,7 +119,7 @@ def _temporal_outliers(
     sits at its own median) but scales by the GLOBAL median absolute deviation of
     the whole series (a stable, scale-free dispersion). This way an ordinary
     staircase step is a small z, while a true spike (e.g. 24.5 read as 99.9) is a
-    huge z. FLAG only - nothing is altered or removed (HARD RULE #2).
+    huge z. FLAG only - nothing is altered or removed.
     """
     n = len(values)
     out = [False] * n
@@ -159,7 +159,7 @@ def validate(
 
     parsed_value is always populated by the always-on normalize(); checks run
     only when enabled. The judge compares an independent model's read, never the
-    same model; a None in its list is a frame it never read (columns left blank). Nothing is corrected, smoothed, or removed (HARD RULE #2).
+    same model; a None in its list is a frame it never read (columns left blank). Nothing is corrected, smoothed, or removed.
     """
     v = cfg.validation
     mask, neg = cfg.format_mask, cfg.allow_negative

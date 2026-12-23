@@ -2,7 +2,7 @@
 per-frame reading, validation, and Excel output. The back-end is called per
 frame; the validation post-pass runs after all frames are read. This module
 owns no model logic itself - it composes the back-end and validation behind
-their interfaces (HARD RULE #7).
+their interfaces.
 
 The selected filter is applied at SAMPLE time: the image written to all_frames/
 is exactly what the model reads, so every filter is auditable on disk. All
@@ -654,8 +654,8 @@ def write_excel(
 
     parsed_value is written as a real number (float) so the column charts cleanly
     and avoids Excel's "number stored as text" warning. raw_reading and
-    judge_reading are kept as the models' verbatim text - never altered or coerced
-    (HARD RULE #2). The check columns are empty when their check is off.
+    judge_reading are kept as the models' verbatim text - never altered or coerced.
+    The check columns are empty when their check is off.
     """
     wb = Workbook()
     ws = wb.active
@@ -702,7 +702,7 @@ def write_excel(
 
 
 # --------------------------------------------------------------------------
-# Hardware (which GPU is LM Studio actually using?)
+# Hardware (which GPU does the model run on?)
 # --------------------------------------------------------------------------
 def _nvidia_smi_query() -> list[tuple[int, int, str]] | None:
     """One-shot nvidia-smi snapshot: [(mem_used_MiB, util_pct, name), ...] or None.
@@ -733,7 +733,7 @@ def _nvidia_smi_query() -> list[tuple[int, int, str]] | None:
 
 
 def check_gpu(cfg: Config) -> str:
-    """Probe whether LM Studio runs the back-end model on the NVIDIA dGPU.
+    """Probe whether the reader model runs on the NVIDIA dGPU.
 
     Fires a few tiny reads at the configured back-end model while polling
     nvidia-smi GPU utilisation. A util spike during our probe means the dGPU is
@@ -750,7 +750,7 @@ def check_gpu(cfg: Config) -> str:
         engine = make_engine(cfg, "reader")
         engine.verify_model_available()
     except Exception as e:  # surface clearly, never crash the GUI
-        return f"⚠️ Cannot reach LM Studio / back-end model: {e}"
+        return f"⚠️ The reader model could not be reached: {e}"
 
     probe = np.full((64, 128, 3), 30, np.uint8)
     cv2.putText(probe, "8.8", (10, 46), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 255, 255), 2)
@@ -788,7 +788,7 @@ def check_gpu(cfg: Config) -> str:
                 f"(VRAM {mem_after} MiB, peak util {util_peak}% during probe).")
     return (f"🟡 NOT on dGPU - {gpu_name} stayed idle during the probe "
             f"(peak util {util_peak}%). Model is likely on the Intel iGPU/CPU. "
-            "Fix LM Studio GPU offload and re-check.")
+            "Check the model server's GPU settings, then check again.")
 
 
 # --------------------------------------------------------------------------

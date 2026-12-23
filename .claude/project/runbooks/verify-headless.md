@@ -1,7 +1,6 @@
 # Runbook — verify a change without burning an hour
 
-A full run costs over an hour of model inference. Almost nothing needs that to be verified. This is
-the pattern the V9 build used to check every module before the expensive run.
+A real scan needs the GPU to itself. Almost nothing needs one to be verified: this is how the tests in `tests/` work.
 
 ## The three substitutions
 
@@ -17,7 +16,7 @@ the pattern the V9 build used to check every module before the expensive run.
    w.release()
    ```
 
-2. **A fake engine** instead of LM Studio. `Engine` is a `Protocol`, so anything with an
+2. **A fake engine** instead of a model. `Engine` is a `Protocol`, so anything with an
    `engine_name` and a `read()` satisfies it:
 
    ```python
@@ -38,20 +37,20 @@ the pattern the V9 build used to check every module before the expensive run.
 
 ## What to check afterward
 
-- The Excel exists and its header row matches the twelve columns in
+- The Excel exists and its header row matches the columns in
   [../architecture.md](../architecture.md).
 - `all_frames/` holds exactly the frames the fake engine was handed, already filtered.
 - Flagged rows carry a `flag_reason`, and flagged frames were **copied** into `flagged_frames/` with
   the originals still in `all_frames/`.
-- `raw_reading` is byte-identical to what the fake engine returned. Any difference is a HARD RULE 2
-  violation.
+- `raw_reading` is byte-identical to what the fake engine returned. Any difference means a
+  reading was altered.
 - `settings.txt` has all its blocks, timing included.
 
 ## When you do need a real model
 
 Read a handful of frames, not a video. Point `ChatEngine` at frames already sitting in a past
 run's `all_frames/` (see [../inventory/assets.md](../inventory/assets.md)) and compare against that
-run's Excel. That exercises the real API path in seconds instead of hours.
+run's Excel. That exercises the real path in seconds.
 
 ## Only then
 

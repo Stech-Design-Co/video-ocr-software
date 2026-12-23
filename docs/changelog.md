@@ -9,6 +9,8 @@ the record of things that are done. One entry per meaningful change, dated.
 
 - Removed the Gradio page and its launcher, build file and tests. The Windows app never used them. `v9.5.9` and
   `v10.0.0` still have them.
+- Check GPU no longer talks about LM Studio when the app runs its own models (in the source; not in the released app yet).
+- README and usage guide rewritten, and out-of-date notes corrected or removed.
 
 ## 2026-12-22 — v10.0.0: a native Windows app
 

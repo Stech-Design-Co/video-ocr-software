@@ -7,8 +7,8 @@ true when written, not a guarantee.
 
 - Windows 11 Home (build 10.0.26200 when written; re-check).
 - **RTX 5070 Ti Laptop GPU, 12 GB, CUDA 13 (Blackwell)** — the dedicated GPU.
-- **Intel iGPU also present.** LM Studio silently picking the iGPU is a recurring, expensive
-  mistake; that is why `check_gpu()` exists. Confirm the dGPU before any timed run.
+- **Intel iGPU also present.** The bundled server picks the NVIDIA card; an outside server such as
+  LM Studio may not. Confirm the dGPU before any timed run.
 
 ## Python
 
@@ -20,15 +20,18 @@ true when written, not a guarantee.
   and the API surface needed is one POST.
 - **Every install needs explicit approval before running.** Do not `pip install` unprompted.
 
+## Windows app
+
+.NET 10 SDK, PyInstaller and 7-Zip, used by `tools/build_app.py`.
+
 ## LM Studio
 
 Optional since v9.5.0: only for runs that use it as a remote server. Then its local server must be on.
 
 - Base URL: `http://127.0.0.1:1234/v1` (OpenAI-compatible).
-- Reader model: `qwen/qwen3-vl-4b` — Q4_K_M GGUF, ~3.3 GB.
-- Judge model: `minicpm-v-4_5` — Q6_K, ~7.8 GB.
+- The app's default ids for a remote server are V9's models: `qwen/qwen3-vl-4b` and `minicpm-v-4_5`.
 - Context: 10K is set and is plenty. A stateless single-image read needs well under 2.5K.
-- **JIT auto-load / auto-swap works** and is verified. With `judge_swap_mode = "auto"` LM Studio
+- **JIT auto-load / auto-swap works** (verified with V9). With `judge_swap_mode = "auto"` LM Studio
   swaps models between the reader pass and the judge pass by itself; `"manual"` pauses the run and
   waits for a Continue.
 - The back-end echo-checks the model id on every read, because LM Studio will happily serve a
@@ -48,7 +51,7 @@ Sibling directories under the repo root (read-only reference):
 
 ## Git
 
-The repo root is the git root. `docs/changelog.md` and `.claude/sessions/` still record history.
+The repo root is the git root. `docs/changelog.md` records what changed.
 
 ## Known editor quirk
 

@@ -1,8 +1,9 @@
 # VideoOCR 10.0.0: migration plan
 
 Written 2026-12-21 against commit `d4b72e2` (v9.5.6) plus the uncommitted v9.5.9 work described in
-the laptop session of 2026-12-20. This is a plan only. It contains no app code, and it is safe to
-commit (no names, no local paths, no readings).
+the laptop session of 2026-12-20. 
+
+Status: **done**, shipped in v10.0.0 (2026-12-22). Kept as written then: files, branches and to-dos it names may be gone.
 
 > **Re-checked against v9.5.9 on 2026-12-22.** Section 9 is done in v9.5.9: the time column, the two unsafe
 > buttons, saving a partial, `session.py`. "Read while sampling" shipped too, so sampling and reading overlap.
@@ -92,7 +93,7 @@ in the code once 9.5.9 is tagged.
 - [x] Health re-runs when folders are saved, models change, or the reader or judge choice changes
 - [x] The Reader/Judge line follows the chosen models, or the remote ids when remote is on
 - [x] A startup failure shows a message box that points to the log
-- [x] Palette from `design/v10-native-ui.md`: blue for actions, yellow for flags, red for cancel, remove and missing
+- [x] Palette: blue for actions, yellow for flags, red for cancel, remove and missing
 
 ### 3.2 Scan a video
 
@@ -197,7 +198,7 @@ These are the only planned differences from v9.5.9.
 6. **The reader and the second opinion can't be the same model.** Today the text says so but nothing stops it.
 7. **Open a results folder…** on Review: shows a run from anywhere, once, without changing Settings. A
    folder of runs lists them. Opening one only reads it; Save corrections writes to its own spreadsheet.
-   Asked for by Sid on Dec 22. In a commit of its own, so it can be taken out alone.
+   Asked for by the owner on Dec 22. In a commit of its own, so it can be taken out alone.
 
 **Not in 10.0.0:** cropping inside the app, an editable multi-job queue, a time-left estimate, new
 models, a Mac or cluster version, auto-update, an installer.
