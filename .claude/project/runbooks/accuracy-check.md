@@ -15,9 +15,10 @@ Hand-checked sheets exist for every video under `lab-data-archive/validated/` (8
 
 ## The quick way
 
-`python tools/scorer.py RUN.xlsx VIDEO_DIR` does the join and prints the numbers below, `VIDEO_DIR` being
-`lab-data-archive/validated/<video>`. Without arguments it scores the readings already in the hand-checked sheets, which come
-from older versions: that checks the scorer, not the current code.
+`python tools/scan.py OUT VIDEO` scans without the window, then `python tools/scorer.py RUN VIDEO_DIR --list` does the join and
+prints the numbers below, `VIDEO_DIR` being `lab-data-archive/validated/<video>`. Without arguments the scorer reads the values
+saved in the hand-checked sheets, which come from older versions: that checks the scorer, not the current code.
+For a check that needs no lab data, see [benchmark.md](../../../docs/benchmark.md).
 
 ## Join and compare by hand
 

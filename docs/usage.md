@@ -124,7 +124,7 @@ modules/
   models.py       # model manager: download, remove
   config.py       # explicit settings and defaults
 runtime/          # llama-server builds (CUDA, Vulkan)
-tools/            # build script, scorer and bench (development only)
+tools/            # build script, scorer and benchmark, see docs/benchmark.md (development only)
 tests/            # stdlib unittest
 VideoOCR.Engine.spec  # PyInstaller build of the engine
 docs/usage.md     # this file
