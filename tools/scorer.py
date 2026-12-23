@@ -43,8 +43,9 @@ def _num(v) -> float | None:
 
 def load_sheet(path: Path) -> dict[int, dict]:
     """{time_s: {read, actual, flagged, conf}} from a V6/V7/V9 or validated sheet."""
-    ws = openpyxl.load_workbook(path, read_only=True, data_only=True).worksheets[0]
-    rows = list(ws.iter_rows(values_only=True))
+    wb = openpyxl.load_workbook(path, read_only=True, data_only=True)
+    rows = list(wb.worksheets[0].iter_rows(values_only=True))
+    wb.close()  # read_only keeps the file open, and Windows then refuses to delete it
     hi = next(i for i, r in enumerate(rows) if _col(r, "time") is not None)
     h = rows[hi]
     c_time = _col(h, "time")

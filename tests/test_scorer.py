@@ -119,6 +119,12 @@ class ScoreRunTest(unittest.TestCase):
         run = {t: {"read": 24.0, "flagged": False} for t in range(5)}
         self.assertEqual(score_run(run, load_truth(f))["right"], 2)
 
+    def test_the_sheet_is_not_left_open(self):
+        sheet = next(self.run.glob("*.xlsx"))
+        rows = load_sheet(sheet)
+        sheet.unlink()  # Windows refuses while anything holds the file
+        self.assertTrue(rows)
+
     def test_command_line(self):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
