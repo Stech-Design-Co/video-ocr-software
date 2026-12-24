@@ -26,5 +26,5 @@ for accuracy against `lab-data-archive/validated/`. A change is done when it pas
 - Auto-push is on: push finished work without asking, after checking what the push contains, older
   unpushed commits included. Hold it and say so if anything is unrelated or private.
 - No lab data in any push.
-- Ask before merging, deleting or pruning branches, and before tags and releases.
+- Ask before tags and releases.
 - Versions are git tags `vX.Y.Z[-alpha|-beta]`; commits use the GitHub noreply address.
