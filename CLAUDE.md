@@ -23,4 +23,8 @@ for accuracy against `lab-data-archive/validated/`. A change is done when it pas
   them. Local hooks (`.git/hooks/pre-commit`, `pre-push`) refuse data paths and data file types
   (video, xlsx/csv, images, jsonl, model weights); a fresh clone does not have them.
 - Public repo: no absolute paths, personal names or measured readings in committed files.
+- Auto-push is on: push finished work without asking, after checking what the push contains, older
+  unpushed commits included. Hold it and say so if anything is unrelated or private.
+- No lab data in any push.
+- Ask before merging, deleting or pruning branches, and before tags and releases.
 - Versions are git tags `vX.Y.Z[-alpha|-beta]`; commits use the GitHub noreply address.
